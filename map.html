@@ -3,35 +3,57 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Симуляція Інтерактивної ЛБЗ — Україна 2023 (Мультиплеєр)</title>
+    <title>Тактичний Симулятор ЛБЗ — Україна 2023 (Multiplayer)</title>
 
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
     <style>
+        :root {
+            --bg-dark: #05080c;
+            --bg-panel: rgba(10, 14, 20, 0.94);
+            --bg-card: rgba(16, 22, 32, 0.85);
+            --border-main: rgba(56, 68, 77, 0.8);
+            --border-subtle: rgba(48, 54, 61, 0.55);
+            --blue-primary: #58a6ff;
+            --blue-bg: rgba(31, 111, 235, 0.22);
+            --red-primary: #ff7b72;
+            --red-bg: rgba(218, 54, 51, 0.26);
+            --green-ok: #3fb950;
+            --yellow-warn: #d29922;
+            --text-main: #c9d1d9;
+            --text-muted: #8b949e;
+        }
+
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
         }
+
         body, html {
             width: 100%;
             height: 100%;
             overflow: hidden;
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             background-color: #05080c;
-            color: #c9d1d9;
+            color: var(--text-main);
+            user-select: none;
         }
+
         #app-container {
             position: relative;
             width: 100vw;
             height: 100vh;
         }
+
         #map {
             width: 100%;
             height: 100%;
-            background: #05080c;
+            background: var(--bg-dark);
+            z-index: 1;
         }
+
         #canvas-overlay {
             position: absolute;
             top: 0;
@@ -41,112 +63,269 @@
             pointer-events: none;
             z-index: 500;
         }
+
         .ui-panel {
             position: absolute;
             top: 16px;
             left: 16px;
             z-index: 1000;
-            background: rgba(10, 14, 20, 0.92);
-            border: 1px solid rgba(56, 68, 77, 0.8);
-            border-radius: 8px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-main);
+            border-radius: 10px;
             padding: 16px;
-            width: 335px;
-            max-width: calc(100vw - 32px);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
-            backdrop-filter: blur(8px);
+            width: 345px;
+            max-height: calc(100vh - 32px);
+            overflow-y: auto;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
         }
-        .ui-panel h2 {
-            font-size: 15px;
-            color: #58a6ff;
-            margin-bottom: 8px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
+
+        .ui-panel::-webkit-scrollbar {
+            width: 5px;
+        }
+        .ui-panel::-webkit-scrollbar-thumb {
+            background: #30363d;
+            border-radius: 3px;
+        }
+
+        .panel-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-subtle);
         }
-        .ui-panel p {
-            font-size: 12px;
-            color: #8b949e;
+
+        .panel-header h2 {
+            font-size: 14px;
+            color: var(--blue-primary);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: 800;
+        }
+
+        .status-dot-live {
+            height: 9px;
+            width: 9px;
+            background: var(--yellow-warn);
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 8px var(--yellow-warn);
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+
+        .panel-desc {
+            font-size: 11.5px;
+            color: var(--text-muted);
             margin-bottom: 12px;
             line-height: 1.45;
         }
-        .status-tracker {
-            background: rgba(4, 7, 12, 0.7);
-            border-radius: 6px;
-            padding: 10px;
-            font-size: 12px;
-            border: 1px solid rgba(48, 54, 61, 0.5);
+
+        .player-identity {
+            display: flex;
+            gap: 6px;
             margin-bottom: 10px;
         }
+
+        .player-identity input {
+            flex: 1;
+            background: rgba(4, 7, 12, 0.85);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 6px 10px;
+            color: #f0f6fc;
+            font-size: 12px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .player-identity input:focus {
+            border-color: var(--blue-primary);
+        }
+
+        .player-identity button {
+            background: #21262d;
+            border: 1px solid #30363d;
+            color: var(--text-main);
+            border-radius: 6px;
+            padding: 0 10px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .player-identity button:hover {
+            border-color: var(--blue-primary);
+            color: var(--blue-primary);
+        }
+
+        .status-tracker {
+            background: rgba(4, 7, 12, 0.75);
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 12px;
+            border: 1px solid var(--border-subtle);
+            margin-bottom: 10px;
+        }
+
         .status-row {
             display: flex;
             justify-content: space-between;
+            align-items: center;
             margin-bottom: 6px;
         }
+
         .status-row:last-child {
             margin-bottom: 0;
         }
-        .val-blue { color: #58a6ff; font-weight: 600; }
-        .val-red { color: #ff7b72; font-weight: 600; }
-        .val-date { color: #3fb950; font-weight: 600; }
+
+        .val-blue { color: var(--blue-primary); font-weight: 700; }
+        .val-red { color: var(--red-primary); font-weight: 700; }
+        .val-green { color: var(--green-ok); font-weight: 700; }
+        .val-warn { color: var(--yellow-warn); font-weight: 700; }
+
+        .territory-bar-wrapper {
+            margin-bottom: 12px;
+        }
+
+        .territory-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10.5px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .territory-bar {
+            width: 100%;
+            height: 7px;
+            background: #da3633;
+            border-radius: 4px;
+            overflow: hidden;
+            display: flex;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .territory-fill-blue {
+            height: 100%;
+            background: linear-gradient(90deg, #0d59c8, #58a6ff);
+            width: 50%;
+            transition: width 0.3s ease;
+        }
 
         .speed-controls {
             display: flex;
             gap: 5px;
             margin-bottom: 8px;
         }
+
         .speed-btn {
             flex: 1;
             padding: 7px 4px;
             background: #161b22;
             border: 1px solid #30363d;
-            color: #8b949e;
+            color: var(--text-muted);
             border-radius: 6px;
             font-size: 11px;
             font-weight: 700;
             cursor: pointer;
             transition: all 0.15s ease;
         }
+
         .speed-btn:hover {
-            border-color: #58a6ff;
-            color: #c9d1d9;
-        }
-        .speed-btn.active {
-            background: rgba(88, 166, 255, 0.18);
-            border-color: #58a6ff;
-            color: #58a6ff;
-            box-shadow: 0 0 8px rgba(88, 166, 255, 0.25);
-        }
-        .speed-btn.paused-active {
-            background: rgba(210, 153, 34, 0.2);
-            border-color: #d29922;
-            color: #d29922;
+            border-color: var(--blue-primary);
+            color: var(--text-main);
         }
 
-        .action-row {
-            display: flex;
-            gap: 6px;
+        .speed-btn.active {
+            background: rgba(88, 166, 255, 0.18);
+            border-color: var(--blue-primary);
+            color: var(--blue-primary);
+            box-shadow: 0 0 10px rgba(88, 166, 255, 0.25);
         }
+
+        .speed-btn.paused-active {
+            background: rgba(210, 153, 34, 0.2);
+            border-color: var(--yellow-warn);
+            color: var(--yellow-warn);
+            box-shadow: 0 0 10px rgba(210, 153, 34, 0.2);
+        }
+
+        .control-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
         .control-btn {
-            flex: 1;
+            width: 100%;
             padding: 8px 6px;
             background: #21262d;
             border: 1px solid #30363d;
-            color: #c9d1d9;
+            color: var(--text-main);
             border-radius: 6px;
             font-size: 11px;
             font-weight: 600;
             cursor: pointer;
             transition: background 0.2s, border-color 0.2s;
+            text-align: center;
         }
+
         .control-btn:hover {
             background: #30363d;
-            border-color: #58a6ff;
+            border-color: var(--blue-primary);
         }
-        .control-btn.reset-btn:hover {
-            border-color: #ff7b72;
-            color: #ff7b72;
+
+        .control-btn.danger {
+            background: rgba(137, 24, 24, 0.75);
+            border-color: #da3633;
+            color: #ffdcd7;
+        }
+
+        .control-btn.danger:hover {
+            background: #b62324;
+        }
+
+        .combat-log-box {
+            background: rgba(4, 7, 12, 0.85);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 8px;
+        }
+
+        .combat-log-title {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-muted);
+            margin-bottom: 5px;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .combat-log-list {
+            height: 92px;
+            overflow-y: auto;
+            font-size: 10.5px;
+            line-height: 1.4;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .log-entry {
+            padding: 2px 4px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .log-time {
+            color: #6e7681;
+            margin-right: 4px;
+            font-family: monospace;
         }
 
         .unit-marker {
@@ -156,61 +335,110 @@
             justify-content: center;
             cursor: grab;
         }
+
         .unit-marker:active {
             cursor: grabbing;
         }
+
         .unit-card {
-            width: 38px;
-            height: 38px;
-            border-radius: 6px;
+            width: 42px;
+            height: 42px;
+            border-radius: 7px;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
             font-weight: 800;
-            font-size: 10px;
-            box-shadow: 0 4px 14px rgba(0,0,0,0.8);
+            font-size: 11px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.85);
             border: 2px solid #ffffff;
-            transition: transform 0.15s ease, background 0.3s;
+            transition: transform 0.15s ease, filter 0.3s, opacity 0.3s;
+            position: relative;
         }
+
         .unit-card:hover {
-            transform: scale(1.12);
+            transform: scale(1.14);
+            z-index: 999;
         }
+
         .unit-blue {
             background: linear-gradient(135deg, #0d59c8, #418bee);
             color: #ffffff;
         }
+
         .unit-red {
             background: linear-gradient(135deg, #c92a2a, #ff6b6b);
             color: #ffffff;
         }
-        .unit-retreated {
-            filter: grayscale(0.8);
-            opacity: 0.5;
+
+        .unit-sub {
+            font-size: 7.5px;
+            font-weight: 600;
+            opacity: 0.9;
+            margin-top: 1px;
         }
+
+        .unit-retreated {
+            filter: grayscale(0.9);
+            opacity: 0.45;
+            border-style: dashed;
+        }
+
         .unit-label {
-            background: rgba(10, 14, 20, 0.9);
+            background: rgba(10, 14, 20, 0.92);
             color: #f0f6fc;
-            font-size: 9px;
-            padding: 2px 5px;
-            border-radius: 3px;
+            font-size: 9.5px;
+            font-weight: 600;
+            padding: 2px 6px;
+            border-radius: 4px;
             margin-top: 3px;
             white-space: nowrap;
-            border: 1px solid rgba(240, 246, 252, 0.15);
+            border: 1px solid rgba(240, 246, 252, 0.18);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
         }
+
         .hp-bar-bg {
-            width: 38px;
+            width: 42px;
             height: 5px;
-            background: rgba(0, 0, 0, 0.8);
+            background: rgba(0, 0, 0, 0.85);
             border-radius: 3px;
             margin-top: 2px;
             overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.2);
+            border: 1px solid rgba(255, 255, 255, 0.25);
         }
+
         .hp-bar-fill {
             height: 100%;
-            background: #3fb950;
+            background: var(--green-ok);
             width: 100%;
             transition: width 0.15s linear, background-color 0.3s;
+        }
+
+        .map-legend {
+            position: absolute;
+            bottom: 24px;
+            left: 16px;
+            z-index: 900;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 11px;
+            display: flex;
+            gap: 14px;
+            backdrop-filter: blur(8px);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
         }
     </style>
 
@@ -224,39 +452,102 @@
     <div id="map"></div>
     <canvas id="canvas-overlay"></canvas>
 
+    <!-- Головна панель керування -->
     <div class="ui-panel">
-        <h2>ЛБЗ: Мультиплеєр <span id="pulse-dot" style="height:8px;width:8px;background:#3fb950;border-radius:50%;display:inline-block;"></span></h2>
-        <p>ЛБЗ пролягає від Херсона вздовж Дніпра до кордону. Прорив зміщує лише локальну ділянку фронту.</p>
+        <div class="panel-header">
+            <h2>Штаб ЛБЗ — Україна 2023</h2>
+            <span class="status-dot-live" id="pulse-dot" title="Статус симуляції"></span>
+        </div>
+        <p class="panel-desc">
+            Переміщуйте бригади через Дніпро чи на Донбасі для створення плацдармів. Захоплена територія надійно фіксується.
+        </p>
+
+        <!-- Позивний гравця -->
+        <div class="player-identity">
+            <input type="text" id="playerCallsignInput" placeholder="Ваш позивний..." maxlength="18">
+            <button onclick="savePlayerCallsign()">Зберегти</button>
+        </div>
+
+        <!-- Статистика -->
         <div class="status-tracker">
             <div class="status-row">
-                <span>Дата симуляції:</span>
-                <span class="val-date" id="sim-date">01.01.2023</span>
+                <span>Оперативна дата:</span>
+                <span class="val-warn" id="sim-date">01.01.2023</span>
             </div>
             <div class="status-row">
-                <span>Швидкість гри:</span>
-                <span id="speed-label" style="color:#58a6ff; font-weight:600;">5x (Макс)</span>
+                <span>Темп симуляції:</span>
+                <span class="val-warn" id="speed-label">Пауза</span>
             </div>
             <div class="status-row">
-                <span>Гравців онлайн:</span>
+                <span>Командирів онлайн:</span>
                 <span class="val-blue" id="online-players">1</span>
             </div>
             <div class="status-row">
-                <span>Стан боїв:</span>
-                <span id="combat-status" style="color:#d29922;">Спостереження</span>
+                <span>Боєздатність ЗСУ:</span>
+                <span class="val-blue" id="blue-active-stat">7 / 7</span>
+            </div>
+            <div class="status-row">
+                <span>Боєздатність ВС:</span>
+                <span class="val-red" id="red-active-stat">6 / 6</span>
+            </div>
+            <div class="status-row">
+                <span>Оперативна обстановка:</span>
+                <span class="val-warn" id="combat-status">Пауза</span>
             </div>
         </div>
 
-        <!-- Кнопки швидкості: Пауза, 1x, 2x, 5x -->
-        <div class="speed-controls">
-            <button class="speed-btn" id="btn-speed-0" onclick="setGameSpeed(0)">⏸ Пауза</button>
-            <button class="speed-btn" id="btn-speed-1" onclick="setGameSpeed(1)">1x</button>
-            <button class="speed-btn" id="btn-speed-2" onclick="setGameSpeed(2)">2x</button>
-            <button class="speed-btn active" id="btn-speed-5" onclick="setGameSpeed(5)">5x</button>
+        <!-- Баланс контролю території -->
+        <div class="territory-bar-wrapper">
+            <div class="territory-labels">
+                <span class="val-blue" id="blue-territory-pct">Контроль ЗСУ: 50%</span>
+                <span class="val-red" id="red-territory-pct">Окупація: 50%</span>
+            </div>
+            <div class="territory-bar">
+                <div class="territory-fill-blue" id="territory-fill-blue"></div>
+            </div>
         </div>
 
-        <div class="action-row">
+        <!-- Швидкість -->
+        <div class="speed-controls">
+            <button class="speed-btn paused-active" id="btn-speed-0" onclick="setGameSpeed(0)">⏸ Пауза</button>
+            <button class="speed-btn" id="btn-speed-1" onclick="setGameSpeed(1)">1x</button>
+            <button class="speed-btn" id="btn-speed-2" onclick="setGameSpeed(2)">2x</button>
+            <button class="speed-btn" id="btn-speed-5" onclick="setGameSpeed(5)">5x</button>
+        </div>
+
+        <!-- Кнопки дій -->
+        <div class="control-grid">
             <button class="control-btn" id="toggle-ai-btn" onclick="toggleRedAI()">ШІ Ворога: Ручний</button>
-            <button class="control-btn reset-btn" onclick="resetFrontline()">↺ Скинути ЛБЗ</button>
+            <button class="control-btn" id="toggle-range-btn" onclick="toggleRangeCircles()">Радіус вогню: Вимк</button>
+            <button class="control-btn" onclick="centerMapView()">🎯 Центр фронту</button>
+            <button class="control-btn danger" onclick="resetFrontline()">↺ Скинути ЛБЗ</button>
+        </div>
+
+        <!-- Журнал бойових дій -->
+        <div class="combat-log-box">
+            <div class="combat-log-title">
+                <span>Журнал бойових дій</span>
+                <span style="cursor:pointer; color:#58a6ff;" onclick="clearCombatLog()">Очистити</span>
+            </div>
+            <div class="combat-log-list" id="combat-log-list">
+                <div class="log-entry"><span class="log-time">[00:00]</span> Штаб розгорнуто. Очікування наказу...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Легенда карти -->
+    <div class="map-legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background: rgba(31, 111, 235, 0.65); border: 1px solid #58a6ff;"></div>
+            <span>Контроль ЗСУ</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: rgba(218, 54, 51, 0.65); border: 1px solid #ff7b72;"></div>
+            <span>Окупована зона</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="border-bottom: 3px dashed #ff4d4d; height: 6px;"></div>
+            <span>Лінія бойового зіткнення (ЛБЗ)</span>
         </div>
     </div>
 </div>
@@ -266,7 +557,9 @@
 <script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
 
 <script>
-    // Ініціалізація Firebase
+    // =========================================================================
+    // 1. ІНІЦІАЛІЗАЦІЯ FIREBASE ТА МУЛЬТИПЛЕЄРА
+    // =========================================================================
     const firebaseConfig = {
         apiKey: "AIzaSyCeWM1wdHdN6bIXFXTqHXO7WgJNJK53nwk",
         authDomain: "storinka-d7bd6.firebaseapp.com",
@@ -280,30 +573,62 @@
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
-    const gameRef = db.ref('multiplayer_lbz_session_v3');
+    const gameRef = db.ref('multiplayer_lbz_v6');
+    const presenceRef = db.ref('multiplayer_presence_v6');
 
-    // Облік гравців онлайн
-    const presenceRef = db.ref('multiplayer_presence_v3');
-    const myPresenceRef = presenceRef.push();
+    let clientId = localStorage.getItem('lbz_client_id');
+    if (!clientId) {
+        clientId = 'cmd_' + Math.random().toString(36).substring(2, 10);
+        localStorage.setItem('lbz_client_id', clientId);
+    }
 
-    db.ref('.info/connected').on('value', (snapshot) => {
-        if (snapshot.val() === true) {
+    let playerCallsign = localStorage.getItem('lbz_callsign') || ('Командир-' + clientId.substring(4, 7).toUpperCase());
+    document.getElementById('playerCallsignInput').value = playerCallsign;
+
+    const myPresenceRef = presenceRef.child(clientId);
+
+    function savePlayerCallsign() {
+        const val = document.getElementById('playerCallsignInput').value.trim();
+        if (val) {
+            playerCallsign = val;
+            localStorage.setItem('lbz_callsign', playerCallsign);
+            sendPresencePing();
+            addCombatLog(`Позивний змінено на: ${playerCallsign}`, '#58a6ff');
+        }
+    }
+
+    function sendPresencePing() {
+        myPresenceRef.set({
+            callsign: playerCallsign,
+            lastSeen: firebase.database.ServerValue.TIMESTAMP
+        });
+    }
+
+    db.ref('.info/connected').on('value', (snap) => {
+        if (snap.val() === true) {
             myPresenceRef.onDisconnect().remove();
-            myPresenceRef.set({ timestamp: firebase.database.ServerValue.TIMESTAMP });
+            sendPresencePing();
+            setInterval(sendPresencePing, 5000);
         }
     });
 
-    presenceRef.on('value', (snapshot) => {
+    presenceRef.on('value', (snap) => {
         let count = 0;
-        snapshot.forEach(() => { count++; });
-        const el = document.getElementById('online-players');
-        if (el) el.innerText = Math.max(1, count);
+        const now = Date.now();
+        snap.forEach(c => {
+            if (c.val() && (now - c.val().lastSeen < 15000)) {
+                count++;
+            }
+        });
+        document.getElementById('online-players').innerText = Math.max(1, count);
     });
 
-    // 1. ІНІЦІАЛІЗАЦІЯ КАРТИ (Охоплює від Херсона до Харківщини)
+    // =========================================================================
+    // 2. КАРТОГРАФІЧНЕ ЯДРО ТА ПОЛІГОНИ КОНТРОЛЮ
+    // =========================================================================
     const map = L.map('map', {
-        center: [48.1, 35.8],
-        zoom: 6,
+        center: [48.2, 36.2],
+        zoom: 7,
         minZoom: 6,
         maxZoom: 12,
         zoomControl: false
@@ -316,31 +641,33 @@
         maxZoom: 18
     }).addTo(map);
 
-    // 2. ДЕТАЛІЗОВАНА ЛІНІЯ ФРОНТУ ВІД ЧОРНОГО МОРЯ / ХЕРСОНА ПО ДНІПРУ ДО КОРДОНУ РФ
-    const initialFrontlinePoints = [
-        [46.52, 31.85], // Дніпровсько-Бузький лиман / Кінбурн
-        [46.63, 32.65], // Херсон / Антонівський міст
-        [46.74, 33.12], // Кринки / Тягинка
-        [46.82, 33.42], // Нова Каховка
-        [47.08, 33.75], // Берислав / Велика Лепетиха
-        [47.36, 34.18], // Верхній Рогачик / Нікополь
-        [47.50, 34.65], // Енергодар / Кам'янка-Дніпровська
-        [47.42, 35.25], // Василівка / Каховське водосховище
-        [47.48, 35.80], // Оріхів
-        [47.65, 36.25], // Гуляйполе
-        [47.77, 36.85], // Вугледар
+    function centerMapView() {
+        map.flyTo([48.2, 36.2], 7, { duration: 0.8 });
+    }
+
+    // Опорні точки фронту від Дніпровського лиману/Херсона вздовж Дніпра та Донбасу до кордону РФ
+    const baseFrontlinePoints = [
+        [46.50, 32.00], // Дніпровський лиман / Кінбурн
+        [46.68, 32.75], // Херсон / Антонівка
+        [46.85, 33.35], // Тягинка / Олешки
+        [47.05, 33.78], // Берислав / Нова Каховка
+        [47.35, 34.25], // Енергодар / Каховське водосховище
+        [47.48, 35.15], // Василівка / Степногірськ
+        [47.52, 35.80], // Оріхівський напрямок
+        [47.65, 36.30], // Гуляйполе
+        [47.78, 36.85], // Вугледар
         [47.98, 37.50], // Мар'їнка
-        [48.13, 37.75], // Авдіївка
-        [48.60, 38.00], // Бахмут
-        [48.95, 38.10], // Кремінна
-        [49.40, 38.00], // Сватівський сектор
-        [49.70, 37.60], // Куп'янськ
-        [49.95, 37.70], // Дворічна
-        [50.25, 36.90], // Вовчанськ
+        [48.15, 37.75], // Авдіївка
+        [48.58, 38.00], // Бахмут
+        [49.00, 38.10], // Кремінна
+        [49.45, 38.00], // Сватове
+        [49.75, 37.65], // Куп'янськ
+        [50.25, 36.95], // Вовчанськ
         [50.45, 36.60]  // Кордон з РФ
     ];
 
-    let currentFrontlinePoints = initialFrontlinePoints.map(pt => [...pt]);
+    // Зміщення кожної точки вздовж нормалі (на південь/схід = наступ ЗСУ, на північ/захід = наступ ВС)
+    let pointOffsets = new Array(baseFrontlinePoints.length).fill(0);
 
     map.createPane('controlZonesPane');
     map.getPane('controlZonesPane').style.zIndex = 350;
@@ -366,128 +693,169 @@
         lineCap: 'round'
     }).addTo(map);
 
-    // 3. ПІДРОЗДІЛИ (Додано Херсонський напрямок по Дніпру)
+    // =========================================================================
+    // 3. ПАРАМЕТРИ СИМУЛЯЦІЇ ТА ПІДРОЗДІЛИ
+    // =========================================================================
     let isRedAIEnabled = false;
-    let gameSpeed = 5;
+    let showRangeCircles = false;
+    let gameSpeed = 0; // Старт на паузі
     let simDate = new Date(2023, 0, 1);
     let dateAccumulator = 0;
     let lastFrameTime = performance.now();
     let localDraggingId = null;
-    let lastFrontlineSync = 0;
+    let localCommandLockUntil = 0;
+    let lastSyncOffsetsTime = 0;
 
-    const initialUnitsData = [
-        // ЗСУ (Сині)
-        { id: 'b_kh1', name: '35 ОБрМП', side: 'blue', lat: 46.72, lng: 32.55, power: 100, hp: 100, range: 0.65, status: 'active' },
-        { id: 'b_kh2', name: '124 ОБрТрО', side: 'blue', lat: 47.05, lng: 33.45, power: 90, hp: 100, range: 0.65, status: 'active' },
-        { id: 'b1', name: '47 ОМБр', side: 'blue', lat: 47.55, lng: 35.65, power: 100, hp: 100, range: 0.75, status: 'active' },
-        { id: 'b4', name: '72 ОМБр', side: 'blue', lat: 47.82, lng: 36.65, power: 95, hp: 100, range: 0.75, status: 'active' },
-        { id: 'b2', name: '3 ОШБр', side: 'blue', lat: 48.55, lng: 37.65, power: 100, hp: 100, range: 0.75, status: 'active' },
-        { id: 'b3', name: '80 ДШБр', side: 'blue', lat: 49.30, lng: 37.55, power: 95, hp: 100, range: 0.75, status: 'active' },
-        { id: 'b5', name: '92 ОШБр', side: 'blue', lat: 50.10, lng: 36.55, power: 95, hp: 100, range: 0.75, status: 'active' },
+    const COMBAT_RANGE_DEG = 0.28;
 
-        // ВС РФ (Червоні)
-        { id: 'r_kh1', name: '18 ЗВА', side: 'red', lat: 46.55, lng: 32.95, power: 90, hp: 100, range: 0.65, status: 'active' },
-        { id: 'r_kh2', name: '7 ДШД', side: 'red', lat: 46.95, lng: 33.95, power: 90, hp: 100, range: 0.65, status: 'active' },
-        { id: 'r1', name: '58 ЗВА', side: 'red', lat: 47.38, lng: 35.95, power: 90, hp: 100, range: 0.70, status: 'active' },
-        { id: 'r2', name: '1 АК', side: 'red', lat: 48.10, lng: 38.05, power: 90, hp: 100, range: 0.70, status: 'active' },
-        { id: 'r3', name: '2 АК', side: 'red', lat: 48.80, lng: 38.40, power: 90, hp: 100, range: 0.70, status: 'active' },
-        { id: 'r4', name: '1 ТА', side: 'red', lat: 49.70, lng: 38.20, power: 90, hp: 100, range: 0.70, status: 'active' }
+    const defaultUnits = [
+        { id: 'b1', name: '35 ОБрМП', type: 'Морська піхота', side: 'blue', lat: 46.78, lng: 32.55, hp: 100, status: 'active' },
+        { id: 'b2', name: '124 ОБрТрО', type: 'ТрО', side: 'blue', lat: 47.12, lng: 33.45, hp: 100, status: 'active' },
+        { id: 'b3', name: '47 ОМБр', type: 'Механізована', side: 'blue', lat: 47.68, lng: 35.75, hp: 100, status: 'active' },
+        { id: 'b4', name: '72 ОМБр', type: 'Механізована', side: 'blue', lat: 47.92, lng: 36.75, hp: 100, status: 'active' },
+        { id: 'b5', name: '3 ОШБр', type: 'Штурмова', side: 'blue', lat: 48.55, lng: 37.65, hp: 100, status: 'active' },
+        { id: 'b6', name: '80 ДШБр', type: 'ДШВ', side: 'blue', lat: 49.40, lng: 37.60, hp: 100, status: 'active' },
+        { id: 'b7', name: '92 ОШБр', type: 'Штурмова', side: 'blue', lat: 50.15, lng: 36.60, hp: 100, status: 'active' },
+
+        { id: 'r1', name: '7 ДШД', type: 'Десант', side: 'red', lat: 46.52, lng: 32.95, hp: 100, status: 'active' },
+        { id: 'r2', name: '18 ЗВА', type: 'Армія', side: 'red', lat: 46.85, lng: 33.90, hp: 100, status: 'active' },
+        { id: 'r3', name: '58 ЗВА', type: 'Армія', side: 'red', lat: 47.35, lng: 35.90, hp: 100, status: 'active' },
+        { id: 'r4', name: '1 АК', type: 'Корпус', side: 'red', lat: 48.05, lng: 38.05, hp: 100, status: 'active' },
+        { id: 'r5', name: '2 АК', type: 'Корпус', side: 'red', lat: 48.75, lng: 38.35, hp: 100, status: 'active' },
+        { id: 'r6', name: '1 ТА', type: 'Танкова', side: 'red', lat: 49.65, lng: 38.10, hp: 100, status: 'active' }
     ];
 
-    let units = initialUnitsData.map(u => ({ ...u }));
+    let units = JSON.parse(JSON.stringify(defaultUnits));
     let unitMarkers = {};
+    let unitRangeCircles = {};
 
-    // Ініціалізація або завантаження сесії з Firebase
-    gameRef.once('value', (snapshot) => {
-        if (!snapshot.exists()) {
-            syncFullStateToFirebase();
+    // =========================================================================
+    // 4. ЖУРНАЛ БОЙОВИХ ДІЙ
+    // =========================================================================
+    function addCombatLog(message, color = '#c9d1d9') {
+        const list = document.getElementById('combat-log-list');
+        if (!list) return;
+        const now = new Date();
+        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+        const item = document.createElement('div');
+        item.className = 'log-entry';
+        item.style.color = color;
+        item.innerHTML = `<span class="log-time">[${timeStr}]</span> ${message}`;
+        list.prepend(item);
+
+        while (list.children.length > 35) {
+            list.removeChild(list.lastChild);
         }
-    });
+    }
 
-    function syncFullStateToFirebase() {
-        let initUnits = {};
-        units.forEach(u => {
-            initUnits[u.id] = { lat: u.lat, lng: u.lng, hp: u.hp, status: u.status };
-        });
-        gameRef.set({
-            units: initUnits,
-            frontline: currentFrontlinePoints
+    function clearCombatLog() {
+        const list = document.getElementById('combat-log-list');
+        if (list) list.innerHTML = '';
+    }
+
+    // =========================================================================
+    // 5. ПРАВИЛЬНА ВЕКТОРНА ГЕОМЕТРІЯ ФРОНТУ (ВЕКТОР У БІК ВОРОГА / НА ПІВДЕННИЙ СХІД)
+    // =========================================================================
+    function getNormalAt(index) {
+        const prev = baseFrontlinePoints[Math.max(0, index - 1)];
+        const next = baseFrontlinePoints[Math.min(baseFrontlinePoints.length - 1, index + 1)];
+        const dLat = next[0] - prev[0];
+        const dLng = next[1] - prev[1];
+        const len = Math.hypot(dLat, dLng) || 1;
+        // Лінія йде з південного заходу на північний схід (dLat > 0, dLng > 0),
+        // тому вектор праворуч (на південний схід, в бік окупації) має координати (-dLng, dLat) в (x=lng, y=lat),
+        // тобто nLat = -dLng / len (на південь), nLng = dLat / len (на схід).
+        return { nLat: -dLng / len, nLng: dLat / len };
+    }
+
+    function getCurrentFrontlineCoords() {
+        return baseFrontlinePoints.map((pt, i) => {
+            const norm = getNormalAt(i);
+            return [
+                pt[0] + norm.nLat * pointOffsets[i],
+                pt[1] + norm.nLng * pointOffsets[i]
+            ];
         });
     }
 
-    // Синхронізація юнітів від інших гравців
-    gameRef.child('units').on('value', (snapshot) => {
-        if (!snapshot.exists()) return;
-        const remoteUnits = snapshot.val();
+    // =========================================================================
+    // 6. МУЛЬТИПЛЕЄР СИНХРОНІЗАЦІЯ ЮНІТІВ ТА ЛІНІЇ ФРОНТУ
+    // =========================================================================
+    gameRef.child('units').once('value', (snap) => {
+        if (!snap.exists()) {
+            let initObj = {};
+            units.forEach(u => {
+                initObj[u.id] = { lat: u.lat, lng: u.lng, hp: u.hp, status: u.status };
+            });
+            gameRef.child('units').set(initObj);
+        }
+    });
+
+    gameRef.child('offsets').once('value', (snap) => {
+        if (!snap.exists()) {
+            gameRef.child('offsets').set(pointOffsets);
+        }
+    });
+
+    gameRef.child('offsets').on('value', (snap) => {
+        if (localDraggingId !== null || performance.now() < localCommandLockUntil) {
+            return;
+        }
+        if (snap.exists()) {
+            const remoteOffsets = snap.val();
+            if (Array.isArray(remoteOffsets) && remoteOffsets.length === pointOffsets.length) {
+                pointOffsets = remoteOffsets;
+                updateTerritoryBalanceUI();
+                renderMapZones();
+            }
+        }
+    });
+
+    gameRef.child('units').on('value', (snap) => {
+        if (!snap.exists()) return;
+        const remote = snap.val();
         units.forEach(u => {
-            if (remoteUnits[u.id]) {
-                const ru = remoteUnits[u.id];
-                u.hp = ru.hp;
-                u.status = ru.status;
+            if (remote[u.id]) {
+                u.hp = remote[u.id].hp;
+                u.status = remote[u.id].status;
                 updateHpBar(u);
 
                 const card = document.getElementById(`card-${u.id}`);
                 if (card) {
-                    if (u.status === 'retreated') card.classList.add('unit-retreated');
-                    else card.classList.remove('unit-retreated');
+                    card.classList.toggle('unit-retreated', u.status === 'retreated');
                 }
 
-                if (localDraggingId !== u.id) {
-                    if (Math.abs(u.lat - ru.lat) > 0.0005 || Math.abs(u.lng - ru.lng) > 0.0005) {
-                        u.lat = ru.lat;
-                        u.lng = ru.lng;
-                        if (unitMarkers[u.id]) {
-                            unitMarkers[u.id].setLatLng([u.lat, u.lng]);
-                        }
+                if (localDraggingId !== u.id && performance.now() >= localCommandLockUntil) {
+                    u.lat = remote[u.id].lat;
+                    u.lng = remote[u.id].lng;
+                    if (unitMarkers[u.id]) {
+                        unitMarkers[u.id].setLatLng([u.lat, u.lng]);
+                    }
+                    if (unitRangeCircles[u.id]) {
+                        unitRangeCircles[u.id].setLatLng([u.lat, u.lng]);
                     }
                 }
             }
         });
+        updateArmyStatsUI();
     });
-
-    // Синхронізація лінії фронту від інших гравців
-    gameRef.child('frontline').on('value', (snapshot) => {
-        if (!snapshot.exists() || localDraggingId !== null) return;
-        const remoteFrontline = snapshot.val();
-        if (Array.isArray(remoteFrontline) && remoteFrontline.length === currentFrontlinePoints.length) {
-            currentFrontlinePoints = remoteFrontline.map(pt => [...pt]);
-            renderSmoothedFrontline(currentFrontlinePoints);
-        }
-    });
-
-    function resetFrontline() {
-        currentFrontlinePoints = initialFrontlinePoints.map(pt => [...pt]);
-        units = initialUnitsData.map(u => ({ ...u }));
-        units.forEach(u => {
-            if (unitMarkers[u.id]) {
-                unitMarkers[u.id].setLatLng([u.lat, u.lng]);
-            }
-            const card = document.getElementById(`card-${u.id}`);
-            if (card) card.classList.remove('unit-retreated');
-            updateHpBar(u);
-        });
-        renderSmoothedFrontline(currentFrontlinePoints);
-        syncFullStateToFirebase();
-    }
 
     function createUnitMarkers() {
         units.forEach(u => {
             const isBlue = u.side === 'blue';
-            const iconHtml = `
-                <div class="unit-marker" id="marker-cont-${u.id}">
-                    <div class="unit-card ${isBlue ? 'unit-blue' : 'unit-red'}" id="card-${u.id}">
-                        ${isBlue ? 'ЗСУ' : 'ВС'}
-                    </div>
-                    <div class="unit-label">${u.name}</div>
-                    <div class="hp-bar-bg"><div class="hp-bar-fill" id="hp-${u.id}" style="width: ${u.hp}%"></div></div>
-                </div>
-            `;
-
             const customIcon = L.divIcon({
-                html: iconHtml,
+                html: `
+                    <div class="unit-marker">
+                        <div class="unit-card ${isBlue ? 'unit-blue' : 'unit-red'}" id="card-${u.id}">
+                            <span>${isBlue ? 'ЗСУ' : 'ВС'}</span>
+                            <span class="unit-sub">${u.type.substring(0, 4)}</span>
+                        </div>
+                        <div class="unit-label">${u.name}</div>
+                        <div class="hp-bar-bg"><div class="hp-bar-fill" id="hp-${u.id}" style="width: ${u.hp}%"></div></div>
+                    </div>`,
                 className: '',
-                iconSize: [46, 56],
-                iconAnchor: [23, 28]
+                iconSize: [48, 62],
+                iconAnchor: [24, 31]
             });
 
             const marker = L.marker([u.lat, u.lng], {
@@ -495,410 +863,434 @@
                 draggable: true
             }).addTo(map);
 
-            marker.on('dragstart', function() {
+            const circle = L.circle([u.lat, u.lng], {
+                radius: 22000,
+                color: isBlue ? '#58a6ff' : '#ff7b72',
+                weight: 1,
+                dashArray: '4, 4',
+                fillColor: isBlue ? '#58a6ff' : '#ff7b72',
+                fillOpacity: 0.08,
+                interactive: false
+            });
+
+            if (showRangeCircles) circle.addTo(map);
+            unitRangeCircles[u.id] = circle;
+
+            marker.on('dragstart', () => {
                 localDraggingId = u.id;
+                localCommandLockUntil = performance.now() + 6000;
             });
 
-            marker.on('drag', function(e) {
+            marker.on('drag', (e) => {
                 if (u.status === 'retreated') return;
-                const newLatLng = e.target.getLatLng();
-                u.lat = newLatLng.lat;
-                u.lng = newLatLng.lng;
-                updateFrontlineTerritory(0.45, true);
-
-                gameRef.child('units/' + u.id).update({
-                    lat: u.lat,
-                    lng: u.lng,
-                    hp: u.hp,
-                    status: u.status
-                });
+                const pos = e.target.getLatLng();
+                u.lat = pos.lat;
+                u.lng = pos.lng;
+                if (unitRangeCircles[u.id]) unitRangeCircles[u.id].setLatLng([u.lat, u.lng]);
+                
+                updateFrontline(0.6);
+                localCommandLockUntil = performance.now() + 5000;
             });
 
-            marker.on('dragend', function() {
+            marker.on('dragend', () => {
+                updateFrontline(1.0);
                 localDraggingId = null;
-                updateFrontlineTerritory(0.6, true);
+                localCommandLockUntil = performance.now() + 5000;
+
                 gameRef.child('units/' + u.id).update({
-                    lat: u.lat,
-                    lng: u.lng,
-                    hp: u.hp,
-                    status: u.status
+                    lat: u.lat, lng: u.lng, hp: u.hp, status: u.status
                 });
-                gameRef.child('frontline').set(currentFrontlinePoints);
+                gameRef.child('offsets').set(pointOffsets);
+
+                addCombatLog(`${playerCallsign} перемістив ${u.name} — новий рубіж зафіксовано`, u.side === 'blue' ? '#58a6ff' : '#ff7b72');
             });
 
             unitMarkers[u.id] = marker;
         });
     }
 
+    // =========================================================================
+    // 7. КЕРУВАННЯ РЕЖИМАМИ ТА СКИДАННЯ
+    // =========================================================================
     function toggleRedAI() {
         isRedAIEnabled = !isRedAIEnabled;
         const btn = document.getElementById('toggle-ai-btn');
-        if (btn) {
-            btn.innerText = isRedAIEnabled ? 'ШІ Ворога: Авто' : 'ШІ Ворога: Ручний';
-            btn.style.color = isRedAIEnabled ? '#ff7b72' : '#c9d1d9';
-            btn.style.borderColor = isRedAIEnabled ? '#ff7b72' : '#30363d';
-        }
+        btn.innerText = isRedAIEnabled ? 'ШІ Ворога: Авто' : 'ШІ Ворога: Ручний';
+        btn.style.borderColor = isRedAIEnabled ? '#ff7b72' : '#30363d';
+        addCombatLog(`Режим ШІ противника: ${isRedAIEnabled ? 'Автоматичний наступ' : 'Ручне керування'}`, '#d29922');
+    }
+
+    function toggleRangeCircles() {
+        showRangeCircles = !showRangeCircles;
+        const btn = document.getElementById('toggle-range-btn');
+        btn.innerText = showRangeCircles ? 'Радіус вогню: Увімк' : 'Радіус вогню: Вимк';
+        Object.values(unitRangeCircles).forEach(c => {
+            if (showRangeCircles) c.addTo(map);
+            else map.removeLayer(c);
+        });
     }
 
     function setGameSpeed(speed) {
         gameSpeed = speed;
-        document.querySelectorAll('.speed-btn').forEach(btn => {
-            btn.classList.remove('active', 'paused-active');
-        });
-
+        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active', 'paused-active'));
         const activeBtn = document.getElementById(`btn-speed-${speed}`);
         const pulseDot = document.getElementById('pulse-dot');
         const speedLabel = document.getElementById('speed-label');
-        const combatStatusEl = document.getElementById('combat-status');
+        const combatStatus = document.getElementById('combat-status');
 
         if (speed === 0) {
             activeBtn.classList.add('paused-active');
-            if (pulseDot) pulseDot.style.background = '#d29922';
-            if (speedLabel) {
-                speedLabel.innerText = 'Пауза';
-                speedLabel.style.color = '#d29922';
-            }
-            if (combatStatusEl) {
-                combatStatusEl.innerText = 'Пауза';
-                combatStatusEl.style.color = '#d29922';
-            }
+            pulseDot.style.background = '#d29922';
+            pulseDot.style.boxShadow = '0 0 8px #d29922';
+            speedLabel.innerText = 'Пауза';
+            speedLabel.style.color = '#d29922';
+            combatStatus.innerText = 'Пауза';
+            combatStatus.style.color = '#d29922';
         } else {
             activeBtn.classList.add('active');
-            if (pulseDot) pulseDot.style.background = '#3fb950';
-            if (speedLabel) {
-                speedLabel.style.color = '#58a6ff';
-                if (speed === 1) speedLabel.innerText = '1x (Повільно)';
-                if (speed === 2) speedLabel.innerText = '2x (Середньо)';
-                if (speed === 5) speedLabel.innerText = '5x (Макс)';
-            }
+            pulseDot.style.background = '#3fb950';
+            pulseDot.style.boxShadow = '0 0 8px #3fb950';
+            speedLabel.style.color = '#58a6ff';
+            speedLabel.innerText = speed === 1 ? '1x (Повільно)' : speed === 2 ? '2x (Середньо)' : '5x (Макс)';
+            combatStatus.innerText = 'Спостереження';
         }
     }
 
-    // 4. ЛОКАЛЬНИЙ СЕКТОРНИЙ РУХ ЛБЗ (Рухається лише ділянка прориву, решта фронту нерухома)
-    function updateFrontlineTerritory(captureRate = 0.05, forceRender = false) {
+    function resetFrontline() {
+        localCommandLockUntil = performance.now() + 5000;
+        pointOffsets.fill(0);
+        units = JSON.parse(JSON.stringify(defaultUnits));
+        let resetObj = {};
+        units.forEach(u => {
+            resetObj[u.id] = { lat: u.lat, lng: u.lng, hp: 100, status: 'active' };
+            if (unitMarkers[u.id]) unitMarkers[u.id].setLatLng([u.lat, u.lng]);
+            if (unitRangeCircles[u.id]) unitRangeCircles[u.id].setLatLng([u.lat, u.lng]);
+            const card = document.getElementById(`card-${u.id}`);
+            if (card) card.classList.remove('unit-retreated');
+            updateHpBar(u);
+        });
+        gameRef.child('units').set(resetObj);
+        gameRef.child('offsets').set(pointOffsets);
+        updateTerritoryBalanceUI();
+        renderMapZones();
+        updateArmyStatsUI();
+        addCombatLog('Лінію бойового зіткнення скинуто до вихідних рубежів.', '#3fb950');
+    }
+
+    // =========================================================================
+    // 8. ОНОВЛЕННЯ ЛІНІЇ ФРОНТУ (БЕЗ СТЯГУВАННЯ ПЛАЦДАРМУ НАЗАД)
+    // =========================================================================
+    function updateFrontline(rate = 0.08) {
         const activeBlues = units.filter(u => u.side === 'blue' && u.status === 'active');
         const activeReds = units.filter(u => u.side === 'red' && u.status === 'active');
 
-        let changed = false;
+        for (let i = 0; i < baseFrontlinePoints.length; i++) {
+            const basePt = baseFrontlinePoints[i];
+            const norm = getNormalAt(i);
 
-        for (let i = 0; i < currentFrontlinePoints.length; i++) {
-            let ptLat = currentFrontlinePoints[i][0];
-            let ptLng = currentFrontlinePoints[i][1];
-            let originalLng = ptLng;
-
-            // Перевіряємо просування ЗСУ (на схід / південний схід через Дніпро)
+            // Просування ЗСУ (на південний схід, де nLat < 0, nLng > 0)
             activeBlues.forEach(b => {
-                let dist = Math.hypot(ptLat - b.lat, ptLng - b.lng);
-                // Вузький радіус впливу (0.52 градуса), щоб рухалась ТІЛЬКИ локальна ділянка!
-                if (dist < 0.52 && b.lng > ptLng - 0.06) {
-                    let isBlockedByRed = activeReds.some(r => Math.hypot(r.lat - b.lat, r.lng - b.lng) < 0.35 && r.hp > 25);
-                    if (!isBlockedByRed) {
-                        // Гаусове затухання: максимум у центрі підрозділу, нуль на краях ділянки
-                        let localWeight = Math.exp(-(dist * dist) / (2 * 0.18 * 0.18));
-                        let targetLng = b.lng + 0.09;
-                        if (targetLng > ptLng) {
-                            ptLng += (targetLng - ptLng) * captureRate * localWeight;
-                        }
+                const dLat = b.lat - basePt[0];
+                const dLng = b.lng - basePt[1];
+                const dist = Math.hypot(dLat, dLng);
+                if (dist < 0.85) {
+                    const proj = dLat * norm.nLat + dLng * norm.nLng;
+                    const blocked = activeReds.some(r => Math.hypot(r.lat - b.lat, r.lng - b.lng) < COMBAT_RANGE_DEG);
+                    if (!blocked && proj > pointOffsets[i]) {
+                        const targetOffset = Math.min(1.6, proj + 0.14);
+                        const weight = Math.exp(-dist * 2.2);
+                        pointOffsets[i] += (targetOffset - pointOffsets[i]) * rate * weight;
                     }
                 }
             });
 
-            // Перевіряємо просування ВС РФ (на захід / північний захід)
+            // Просування ВС РФ (на північний захід, проти нормалі)
             activeReds.forEach(r => {
-                let dist = Math.hypot(ptLat - r.lat, ptLng - r.lng);
-                if (dist < 0.52 && r.lng < ptLng + 0.06) {
-                    let isBlockedByBlue = activeBlues.some(b => Math.hypot(b.lat - r.lat, b.lng - r.lng) < 0.35 && b.hp > 25);
-                    if (!isBlockedByBlue) {
-                        let localWeight = Math.exp(-(dist * dist) / (2 * 0.18 * 0.18));
-                        let targetLng = r.lng - 0.09;
-                        if (targetLng < ptLng) {
-                            ptLng += (targetLng - ptLng) * captureRate * localWeight;
-                        }
+                const dLat = r.lat - basePt[0];
+                const dLng = r.lng - basePt[1];
+                const dist = Math.hypot(dLat, dLng);
+                if (dist < 0.85) {
+                    const proj = dLat * norm.nLat + dLng * norm.nLng;
+                    const blocked = activeBlues.some(b => Math.hypot(b.lat - r.lat, b.lng - r.lng) < COMBAT_RANGE_DEG);
+                    if (!blocked && proj < pointOffsets[i]) {
+                        const targetOffset = Math.max(-1.6, proj - 0.14);
+                        const weight = Math.exp(-dist * 2.2);
+                        pointOffsets[i] += (targetOffset - pointOffsets[i]) * rate * weight;
                     }
                 }
             });
-
-            if (Math.abs(ptLng - originalLng) > 0.0001) {
-                currentFrontlinePoints[i][1] = ptLng;
-                changed = true;
-            }
         }
 
-        if (changed || forceRender) {
-            renderSmoothedFrontline(currentFrontlinePoints);
-
-            // Періодично синхронізуємо лінію фронту в Firebase
-            const now = Date.now();
-            if (now - lastFrontlineSync > 1200) {
-                lastFrontlineSync = now;
-                gameRef.child('frontline').set(currentFrontlinePoints);
-            }
-        }
+        updateTerritoryBalanceUI();
+        renderMapZones();
     }
 
-    function renderSmoothedFrontline(points) {
-        let geojsonCoords = points.map(p => [p[1], p[0]]);
-        let lineFeature = turf.lineString(geojsonCoords);
+    function updateTerritoryBalanceUI() {
+        const avgOffset = pointOffsets.reduce((acc, v) => acc + v, 0) / pointOffsets.length;
+        const bluePct = Math.min(85, Math.max(15, Math.round(50 + avgOffset * 18)));
+        const redPct = 100 - bluePct;
 
-        // Помірна різкість (0.62) зберігає природну форму Дніпра та чіткі локальні плацдарми
-        let smoothed = turf.bezierSpline(lineFeature, {
-            resolution: 14000,
-            sharpness: 0.62
-        });
-
-        let leafletCoords = smoothed.geometry.coordinates.map(c => [c[1], c[0]]);
-        frontlinePolyline.setLatLngs(leafletCoords);
-
-        // Закриваємо полігони контролю далеко за межами карти
-        let firstPt = leafletCoords[0]; // Херсон / Чорне море
-        let lastPt = leafletCoords[leafletCoords.length - 1]; // Північний кордон РФ
-
-        let redPolygonCoords = [
-            ...leafletCoords,
-            [lastPt[0] + 2.0, 58.0],
-            [40.0, 58.0],
-            [40.0, firstPt[1]],
-            firstPt
-        ];
-        redZoneLayer.setLatLngs(redPolygonCoords);
-
-        let bluePolygonCoords = [
-            ...leafletCoords.slice().reverse(),
-            [firstPt[0] - 2.0, 20.0],
-            [56.0, 20.0],
-            [56.0, lastPt[1]],
-            lastPt
-        ];
-        blueZoneLayer.setLatLngs(bluePolygonCoords);
+        document.getElementById('blue-territory-pct').innerText = `Контроль ЗСУ: ${bluePct}%`;
+        document.getElementById('red-territory-pct').innerText = `Окупація: ${redPct}%`;
+        document.getElementById('territory-fill-blue').style.width = `${bluePct}%`;
     }
 
-    // 5. ДИНАМІКА БОЇВ ТА CANVAS
+    function renderMapZones() {
+        const rawCoords = getCurrentFrontlineCoords();
+        const geojsonCoords = rawCoords.map(p => [p[1], p[0]]);
+        const lineFeature = turf.lineString(geojsonCoords);
+        const smoothed = turf.bezierSpline(lineFeature, { resolution: 10000, sharpness: 0.85 });
+        const lineCoords = smoothed.geometry.coordinates.map(c => [c[1], c[0]]);
+
+        frontlinePolyline.setLatLngs(lineCoords);
+
+        const first = lineCoords[0];
+        const last = lineCoords[lineCoords.length - 1];
+
+        const redPoly = [
+            ...lineCoords,
+            [last[0], last[1] + 22],
+            [first[0] - 22, first[1] + 22],
+            [first[0] - 22, first[1]],
+            first
+        ];
+
+        const bluePoly = [
+            ...lineCoords,
+            [last[0] + 22, last[1]],
+            [last[0] + 22, first[1] - 22],
+            [first[0], first[1] - 22],
+            first
+        ];
+
+        redZoneLayer.setLatLngs(redPoly);
+        blueZoneLayer.setLatLngs(bluePoly);
+    }
+
+    // =========================================================================
+    // 9. БОЙОВІ ДІЇ, ВІДСТУП ТА CANVAS-ВІЗУАЛІЗАЦІЯ
+    // =========================================================================
     const canvas = document.getElementById('canvas-overlay');
     const ctx = canvas.getContext('2d');
     let projectiles = [];
     let explosions = [];
 
     function resizeCanvas() {
-        if (!canvas) return;
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
     }
     window.addEventListener('resize', resizeCanvas);
     resizeCanvas();
 
-    function updateHpBar(unit) {
-        const bar = document.getElementById(`hp-${unit.id}`);
+    function updateHpBar(u) {
+        const bar = document.getElementById(`hp-${u.id}`);
         if (bar) {
-            bar.style.width = `${Math.max(0, unit.hp)}%`;
-            if (unit.hp < 30) {
-                bar.style.backgroundColor = '#ff4d4d';
-            } else if (unit.hp < 60) {
-                bar.style.backgroundColor = '#d29922';
-            } else {
-                bar.style.backgroundColor = '#3fb950';
-            }
+            bar.style.width = `${Math.max(0, u.hp)}%`;
+            bar.style.backgroundColor = u.hp < 30 ? '#ff4d4d' : u.hp < 60 ? '#d29922' : '#3fb950';
         }
     }
 
-    function handleRetreat(unit) {
-        if (unit.status === 'retreated') return;
-        unit.status = 'retreated';
+    function updateArmyStatsUI() {
+        const activeBlues = units.filter(u => u.side === 'blue' && u.status === 'active').length;
+        const totalBlues = units.filter(u => u.side === 'blue').length;
+        const activeReds = units.filter(u => u.side === 'red' && u.status === 'active').length;
+        const totalReds = units.filter(u => u.side === 'red').length;
 
-        const card = document.getElementById(`card-${unit.id}`);
+        document.getElementById('blue-active-stat').innerText = `${activeBlues} / ${totalBlues}`;
+        document.getElementById('red-active-stat').innerText = `${activeReds} / ${totalReds}`;
+    }
+
+    function handleRetreat(u) {
+        if (u.status === 'retreated') return;
+        u.status = 'retreated';
+        const card = document.getElementById(`card-${u.id}`);
         if (card) card.classList.add('unit-retreated');
 
-        const retreatDist = 0.25;
-        if (unit.side === 'blue') {
-            unit.lng -= retreatDist;
-        } else {
-            unit.lng += retreatDist;
-        }
+        addCombatLog(
+            `${u.name} (${u.side === 'blue' ? 'ЗСУ' : 'ВС'}) виснажено та відведено в тил на ротацію`,
+            u.side === 'blue' ? '#58a6ff' : '#ff7b72'
+        );
 
-        if (unitMarkers[unit.id]) {
-            unitMarkers[unit.id].setLatLng([unit.lat, unit.lng]);
-        }
-
-        let recoverInterval = setInterval(() => {
-            if (gameSpeed === 0) return;
-            const speedMult = gameSpeed / 5;
-            unit.hp += 20 * speedMult;
-            if (unit.hp >= 100) {
-                unit.hp = 100;
-                unit.status = 'active';
-                if (card) card.classList.remove('unit-retreated');
-                clearInterval(recoverInterval);
-                updateFrontlineTerritory(0.25, true);
+        let bestIdx = 0;
+        let minDist = 999;
+        baseFrontlinePoints.forEach((pt, idx) => {
+            const d = Math.hypot(pt[0] - u.lat, pt[1] - u.lng);
+            if (d < minDist) {
+                minDist = d;
+                bestIdx = idx;
             }
-            updateHpBar(unit);
-            
+        });
+
+        const norm = getNormalAt(bestIdx);
+        const dir = u.side === 'blue' ? -1 : 1;
+        u.lat += norm.nLat * dir * 0.36;
+        u.lng += norm.nLng * dir * 0.36;
+
+        if (unitMarkers[u.id]) unitMarkers[u.id].setLatLng([u.lat, u.lng]);
+        if (unitRangeCircles[u.id]) unitRangeCircles[u.id].setLatLng([u.lat, u.lng]);
+        updateArmyStatsUI();
+
+        const rec = setInterval(() => {
+            if (gameSpeed === 0) return;
+            u.hp += 20 * (gameSpeed / 5);
+            if (u.hp >= 100) {
+                u.hp = 100;
+                u.status = 'active';
+                if (card) card.classList.remove('unit-retreated');
+                clearInterval(rec);
+                updateArmyStatsUI();
+                addCombatLog(`${u.name} відновив боєздатність і повернувся на позиції`, '#3fb950');
+            }
+            updateHpBar(u);
             if (localDraggingId === null) {
-                gameRef.child('units/' + unit.id).update({ hp: unit.hp, status: unit.status, lng: unit.lng });
+                gameRef.child('units/' + u.id).update({ hp: u.hp, status: u.status, lat: u.lat, lng: u.lng });
             }
         }, 1000);
     }
 
-    function triggerFirefight(uBlue, uRed, speedMult) {
-        if (uBlue.status !== 'active' || uRed.status !== 'active') return;
+    function triggerFirefight(b, r, speedMult) {
+        const p1 = map.latLngToContainerPoint([b.lat, b.lng]);
+        const p2 = map.latLngToContainerPoint([r.lat, r.lng]);
 
-        let p1 = map.latLngToContainerPoint([uBlue.lat, uBlue.lng]);
-        let p2 = map.latLngToContainerPoint([uRed.lat, uRed.lng]);
-
-        if (Math.random() < 0.6 * speedMult) {
+        if (Math.random() < 0.55 * speedMult) {
             projectiles.push({
-                x: p1.x, y: p1.y, targetX: p2.x, targetY: p2.y, progress: 0,
-                speed: (0.045 + Math.random() * 0.03) * Math.max(0.4, speedMult), color: '#58a6ff'
+                x: p1.x, y: p1.y, tx: p2.x, ty: p2.y, p: 0,
+                s: 0.06 * Math.max(0.4, speedMult), c: '#58a6ff'
             });
         }
         if (Math.random() < 0.5 * speedMult) {
             projectiles.push({
-                x: p2.x, y: p2.y, targetX: p1.x, targetY: p1.y, progress: 0,
-                speed: (0.045 + Math.random() * 0.03) * Math.max(0.4, speedMult), color: '#ff7b72'
+                x: p2.x, y: p2.y, tx: p1.x, ty: p1.y, p: 0,
+                s: 0.06 * Math.max(0.4, speedMult), c: '#ff7b72'
             });
         }
-
         if (Math.random() < 0.25 * speedMult) {
-            uRed.hp -= 3.5;
-            uBlue.hp -= 2.0;
-
-            updateHpBar(uRed);
-            updateHpBar(uBlue);
-
+            r.hp -= 3.2;
+            b.hp -= 2.1;
+            updateHpBar(r);
+            updateHpBar(b);
             explosions.push({
-                x: p2.x + (Math.random() - 0.5) * 20,
-                y: p2.y + (Math.random() - 0.5) * 20,
-                radius: 2, maxRadius: 12 + Math.random() * 6, alpha: 1
+                x: p2.x + (Math.random() - 0.5) * 16,
+                y: p2.y + (Math.random() - 0.5) * 16,
+                r: 2, a: 1
             });
-
-            if (uRed.hp <= 15 && uRed.status === 'active') {
-                handleRetreat(uRed);
-            }
-            if (uBlue.hp <= 15 && uBlue.status === 'active') {
-                handleRetreat(uBlue);
-            }
+            if (r.hp <= 15) handleRetreat(r);
+            if (b.hp <= 15) handleRetreat(b);
         }
     }
 
     function updateRedAI(speedMult) {
         if (!isRedAIEnabled || gameSpeed === 0) return;
-
+        const blues = units.filter(u => u.side === 'blue' && u.status === 'active');
         units.filter(u => u.side === 'red' && u.status === 'active').forEach(r => {
-            let closestBlue = null;
-            let minDist = 999;
-            units.filter(b => b.side === 'blue' && b.status === 'active').forEach(b => {
-                let d = Math.hypot(b.lat - r.lat, b.lng - r.lng);
-                if (d < minDist) {
-                    minDist = d;
-                    closestBlue = b;
+            let target = null;
+            let minD = 999;
+            blues.forEach(b => {
+                const d = Math.hypot(b.lat - r.lat, b.lng - r.lng);
+                if (d < minD) {
+                    minD = d;
+                    target = b;
                 }
             });
-
-            if (closestBlue && minDist > 0.35 && minDist < 1.6) {
-                r.lat += (closestBlue.lat - r.lat) * 0.004 * speedMult;
-                r.lng += (closestBlue.lng - r.lng) * 0.004 * speedMult;
-                if (unitMarkers[r.id]) {
-                    unitMarkers[r.id].setLatLng([r.lat, r.lng]);
-                }
+            if (target && minD > 0.22 && minD < 1.3) {
+                r.lat += (target.lat - r.lat) * 0.003 * speedMult;
+                r.lng += (target.lng - r.lng) * 0.003 * speedMult;
+                if (unitMarkers[r.id]) unitMarkers[r.id].setLatLng([r.lat, r.lng]);
+                if (unitRangeCircles[r.id]) unitRangeCircles[r.id].setLatLng([r.lat, r.lng]);
             }
         });
     }
 
-    function animateCombat(now) {
+    function loop(now) {
         const dt = (now - lastFrameTime) / 1000;
         lastFrameTime = now;
-
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         if (gameSpeed > 0) {
             const speedMult = gameSpeed / 5;
-
             dateAccumulator += dt * speedMult;
-            if (dateAccumulator >= 1.0) {
-                const daysToAdd = Math.floor(dateAccumulator);
-                dateAccumulator -= daysToAdd;
-                simDate.setDate(simDate.getDate() + daysToAdd);
 
-                const day = String(simDate.getDate()).padStart(2, '0');
-                const month = String(simDate.getMonth() + 1).padStart(2, '0');
-                const year = simDate.getFullYear();
-                const dateEl = document.getElementById('sim-date');
-                if (dateEl) dateEl.innerText = `${day}.${month}.${year}`;
+            if (dateAccumulator >= 1.0) {
+                const days = Math.floor(dateAccumulator);
+                dateAccumulator -= days;
+                simDate.setDate(simDate.getDate() + days);
+                document.getElementById('sim-date').innerText =
+                    `${String(simDate.getDate()).padStart(2, '0')}.${String(simDate.getMonth() + 1).padStart(2, '0')}.${simDate.getFullYear()}`;
             }
 
-            updateFrontlineTerritory(0.06 * speedMult, false);
+            updateFrontline(0.06 * speedMult);
+            updateRedAI(speedMult);
 
-            let activeCombats = 0;
-            let blueUnits = units.filter(u => u.side === 'blue' && u.status === 'active');
-            let redUnits = units.filter(u => u.side === 'red' && u.status === 'active');
+            if (now - lastSyncOffsetsTime > 1500 && localDraggingId === null && now >= localCommandLockUntil) {
+                lastSyncOffsetsTime = now;
+                gameRef.child('offsets').set(pointOffsets);
+            }
 
-            blueUnits.forEach(b => {
-                redUnits.forEach(r => {
-                    let dist = Math.hypot(b.lat - r.lat, b.lng - r.lng);
-                    if (dist < (b.range + r.range)) {
+            let fights = 0;
+            const blues = units.filter(u => u.side === 'blue' && u.status === 'active');
+            const reds = units.filter(u => u.side === 'red' && u.status === 'active');
+
+            blues.forEach(b => {
+                reds.forEach(r => {
+                    if (Math.hypot(b.lat - r.lat, b.lng - r.lng) < COMBAT_RANGE_DEG) {
                         triggerFirefight(b, r, speedMult);
-                        activeCombats++;
+                        fights++;
                     }
                 });
             });
 
-            updateRedAI(speedMult);
-
-            const combatStatusEl = document.getElementById('combat-status');
-            if (combatStatusEl) {
-                if (activeCombats > 0) {
-                    combatStatusEl.innerText = `Інтенсивний бій (${activeCombats})`;
-                    combatStatusEl.style.color = '#ff7b72';
-                } else {
-                    combatStatusEl.innerText = 'Спостереження';
-                    combatStatusEl.style.color = '#d29922';
-                }
-            }
+            const statusEl = document.getElementById('combat-status');
+            statusEl.innerText = fights > 0 ? `Інтенсивний бій (${fights})` : 'Спостереження';
+            statusEl.style.color = fights > 0 ? '#ff7b72' : '#d29922';
 
             for (let i = projectiles.length - 1; i >= 0; i--) {
-                let p = projectiles[i];
-                p.progress += p.speed;
-
-                let currentX = p.x + (p.targetX - p.x) * p.progress;
-                let currentY = p.y + (p.targetY - p.y) * p.progress;
-
+                const p = projectiles[i];
+                p.p += p.s;
+                const cx = p.x + (p.tx - p.x) * p.p;
+                const cy = p.y + (p.ty - p.y) * p.p;
                 ctx.beginPath();
-                ctx.moveTo(p.x + (p.targetX - p.x) * Math.max(0, p.progress - 0.2), p.y + (p.targetY - p.y) * Math.max(0, p.progress - 0.2));
-                ctx.lineTo(currentX, currentY);
-                ctx.strokeStyle = p.color;
+                ctx.moveTo(
+                    p.x + (p.tx - p.x) * Math.max(0, p.p - 0.25),
+                    p.y + (p.ty - p.y) * Math.max(0, p.p - 0.25)
+                );
+                ctx.lineTo(cx, cy);
+                ctx.strokeStyle = p.c;
                 ctx.lineWidth = 2.5;
+                ctx.shadowBlur = 6;
+                ctx.shadowColor = p.c;
                 ctx.stroke();
+                ctx.shadowBlur = 0;
 
-                if (p.progress >= 1) {
-                    explosions.push({ x: p.targetX, y: p.targetY, radius: 2, maxRadius: 10, alpha: 1 });
+                if (p.p >= 1) {
+                    explosions.push({ x: p.tx, y: p.ty, r: 2, a: 1 });
                     projectiles.splice(i, 1);
                 }
             }
 
             for (let i = explosions.length - 1; i >= 0; i--) {
-                let ex = explosions[i];
-                ex.radius += 0.8 * Math.max(0.4, speedMult);
-                ex.alpha -= 0.06 * Math.max(0.4, speedMult);
-
+                const ex = explosions[i];
+                ex.r += 0.85 * Math.max(0.4, speedMult);
+                ex.a -= 0.06 * Math.max(0.4, speedMult);
                 ctx.beginPath();
-                ctx.arc(ex.x, ex.y, ex.radius, 0, Math.PI * 2);
-                ctx.fillStyle = `rgba(255, 140, 0, ${Math.max(0, ex.alpha)})`;
+                ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 140, 0, ${Math.max(0, ex.a)})`;
                 ctx.fill();
-
-                if (ex.alpha <= 0) explosions.splice(i, 1);
+                if (ex.a <= 0) explosions.splice(i, 1);
             }
         }
-
-        requestAnimationFrame(animateCombat);
+        requestAnimationFrame(loop);
     }
 
-    map.on('move', function() {
+    map.on('move', () => {
         projectiles = [];
         explosions = [];
     });
 
-    // Ініціалізація
     createUnitMarkers();
-    renderSmoothedFrontline(currentFrontlinePoints);
-    requestAnimationFrame(animateCombat);
+    updateTerritoryBalanceUI();
+    renderMapZones();
+    updateArmyStatsUI();
+    requestAnimationFrame(loop);
 </script>
 </body>
 </html>
