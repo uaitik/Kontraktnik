@@ -1,1356 +1,679 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Тактичний Симулятор ЛБЗ — Україна 2023 (Multiplayer)</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Східний фронт — оперативний симулятор (2023)</title>
 
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
-    <style>
-        :root {
-            --bg-dark: #05080c;
-            --bg-panel: rgba(10, 14, 20, 0.94);
-            --border-main: rgba(56, 68, 77, 0.8);
-            --border-subtle: rgba(48, 54, 61, 0.55);
-            --blue-primary: #58a6ff;
-            --red-primary: #ff7b72;
-            --green-ok: #3fb950;
-            --yellow-warn: #d29922;
-            --text-main: #c9d1d9;
-            --text-muted: #8b949e;
-        }
+<style>
+    :root {
+        --bg: #060910;
+        --bg-2: #0a0f17;
+        --panel: rgba(12, 18, 26, 0.93);
+        --panel-2: #0f1620;
+        --line: rgba(126, 152, 180, 0.16);
+        --line-strong: rgba(126, 152, 180, 0.32);
+        --txt: #dbe7f2;
+        --muted: #76889b;
+        --accent: #66e3c4;
+        --accent-soft: rgba(102, 227, 196, 0.13);
+        --gold: #f0c05a;
+        --blue: #4f9dff;
+        --blue-soft: rgba(79, 157, 255, 0.16);
+        --red: #ff7373;
+        --red-soft: rgba(255, 115, 115, 0.14);
+        --green: #57d98a;
+    }
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-        html, body, #app-container, #map {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-        }
+    html, body {
+        height: 100%; width: 100%; overflow: hidden;
+        font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: var(--bg); color: var(--txt);
+        -webkit-font-smoothing: antialiased;
+    }
 
-        body {
-            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg-dark);
-            color: var(--text-main);
-            user-select: none;
-        }
+    #app { position: relative; width: 100vw; height: 100vh; }
+    #map { position: absolute; inset: 0; z-index: 1; background: var(--bg); }
 
-        #app-container {
-            position: relative;
-        }
+    #canvas-overlay {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        pointer-events: none; z-index: 500;
+    }
 
-        #map {
-            background: var(--bg-dark);
-            z-index: 1;
-        }
+    /* ---------------------------- Верхня панель ---------------------------- */
+    .topbar {
+        position: absolute; top: 0; left: 0; right: 0; height: 58px; z-index: 1200;
+        display: flex; align-items: center; gap: 22px; padding: 0 18px;
+        background: linear-gradient(180deg, rgba(8, 12, 18, 0.97), rgba(8, 12, 18, 0.82));
+        border-bottom: 1px solid var(--line);
+        backdrop-filter: blur(14px);
+    }
 
-        #canvas-overlay {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 500;
-        }
+    .brand { display: flex; align-items: center; gap: 11px; }
 
-        .ui-panel {
-            position: absolute;
-            top: 16px;
-            left: 16px;
-            z-index: 1000;
-            background: var(--bg-panel);
-            border: 1px solid var(--border-main);
-            border-radius: 10px;
-            padding: 16px;
-            width: 345px;
-            max-height: calc(100vh - 32px);
-            overflow-y: auto;
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
-            backdrop-filter: blur(10px);
-        }
+    .brand-mark {
+        width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+        background: linear-gradient(140deg, rgba(102, 227, 196, 0.22), rgba(79, 157, 255, 0.12));
+        border: 1px solid rgba(102, 227, 196, 0.4); color: var(--accent);
+        font-size: 15px; box-shadow: 0 0 18px rgba(102, 227, 196, 0.18);
+    }
 
-        .ui-panel::-webkit-scrollbar {
-            width: 5px;
-        }
+    .brand h1 { font-size: 13px; letter-spacing: 0.16em; font-weight: 800; text-transform: uppercase; }
+    .brand p { font-size: 10px; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
 
-        .ui-panel::-webkit-scrollbar-thumb {
-            background: #30363d;
-            border-radius: 3px;
-        }
+    .topbar-stats { display: flex; gap: 6px; margin-left: auto; min-width: 0; overflow: hidden; }
 
-        .panel-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 8px;
-            padding-bottom: 8px;
-            border-bottom: 1px solid var(--border-subtle);
-        }
+    .tstat {
+        min-width: 80px; padding: 5px 10px; border-radius: 9px; flex: 0 1 auto;
+        background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tstat label { display: block; font-size: 8.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+    .tstat b { font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em; }
 
-        .panel-header h2 {
-            font-size: 14px;
-            color: var(--blue-primary);
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            font-weight: 800;
-        }
+    .net { display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: 0.08em; color: var(--muted); }
+    .net .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
 
-        .status-dot-live {
-            height: 9px;
-            width: 9px;
-            background: var(--yellow-warn);
-            border-radius: 50%;
-            display: inline-block;
-            box-shadow: 0 0 8px var(--yellow-warn);
-            transition: background 0.3s, box-shadow 0.3s;
-        }
+    /* ------------------------------ Панелі -------------------------------- */
+    .panel {
+        position: absolute; top: 72px; z-index: 1000;
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 16px; padding: 14px;
+        box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+        backdrop-filter: blur(16px);
+        display: flex; flex-direction: column; gap: 10px;
+        max-height: calc(100vh - 150px); overflow-y: auto;
+    }
+    .panel-left { left: 16px; width: 340px; }
+    .panel-right { right: 16px; width: 382px; align-self: flex-start; }
 
-        .panel-desc {
-            font-size: 11.5px;
-            color: var(--text-muted);
-            margin-bottom: 12px;
-            line-height: 1.45;
-        }
+    .panel::-webkit-scrollbar { width: 5px; }
+    .panel::-webkit-scrollbar-thumb { background: rgba(126, 152, 180, 0.28); border-radius: 4px; }
 
-        .player-identity {
-            display: flex;
-            gap: 6px;
-            margin-bottom: 10px;
-        }
+    .block {
+        background: rgba(255, 255, 255, 0.02); border: 1px solid var(--line);
+        border-radius: 12px; padding: 11px 12px;
+    }
 
-        .player-identity input {
-            flex: 1;
-            background: rgba(4, 7, 12, 0.85);
-            border: 1px solid var(--border-subtle);
-            border-radius: 6px;
-            padding: 6px 10px;
-            color: #f0f6fc;
-            font-size: 12px;
-            outline: none;
-            transition: border-color 0.2s;
-        }
+    .block-title {
+        font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase;
+        color: var(--muted); font-weight: 800; margin-bottom: 8px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
 
-        .player-identity input:focus {
-            border-color: var(--blue-primary);
-        }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .panel-header h2 { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 800; }
+    .close-x { cursor: pointer; color: var(--muted); font-size: 17px; line-height: 1; }
+    .close-x:hover { color: var(--red); }
 
-        .player-identity button {
-            background: #21262d;
-            border: 1px solid #30363d;
-            color: var(--text-main);
-            border-radius: 6px;
-            padding: 0 10px;
-            font-size: 11px;
-            font-weight: 600;
-            cursor: pointer;
-        }
+    /* ----------------------------- Ресурси -------------------------------- */
+    .res-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 
-        .player-identity button:hover {
-            border-color: var(--blue-primary);
-            color: var(--blue-primary);
-        }
+    .res {
+        border-radius: 9px; padding: 7px 8px; border: 1px solid var(--line);
+        background: rgba(0, 0, 0, 0.22);
+    }
+    .res span { display: block; font-size: 8.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    .res b { font-size: 14px; font-weight: 800; }
+    .res i { font-style: normal; font-size: 9px; color: var(--accent); margin-left: 3px; }
 
-        .status-tracker {
-            background: rgba(4, 7, 12, 0.75);
-            border-radius: 8px;
-            padding: 10px 12px;
-            font-size: 12px;
-            border: 1px solid var(--border-subtle);
-            margin-bottom: 10px;
-        }
+    .res.logi b { color: var(--gold); }
+    .res.ind b { color: var(--accent); }
+    .res.sci b { color: #9db8ff; }
 
-        .status-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 6px;
-        }
+    /* --------------------------- Смуги/рядки ------------------------------ */
+    .status-row {
+        display: flex; justify-content: space-between; align-items: center;
+        font-size: 11.5px; padding: 3px 0; gap: 8px;
+    }
+    .status-row > span:first-child { color: var(--muted); }
 
-        .status-row:last-child {
-            margin-bottom: 0;
-        }
+    .val-blue { color: var(--blue); font-weight: 700; }
+    .val-red { color: var(--red); font-weight: 700; }
+    .val-green { color: var(--green); font-weight: 700; }
+    .val-warn { color: var(--gold); font-weight: 700; }
+    .val-accent { color: var(--accent); font-weight: 700; }
 
-        .val-blue { color: var(--blue-primary); font-weight: 700; }
-        .val-red { color: var(--red-primary); font-weight: 700; }
-        .val-green { color: var(--green-ok); font-weight: 700; }
-        .val-warn { color: var(--yellow-warn); font-weight: 700; }
+    .territory-labels {
+        display: flex; justify-content: space-between; font-size: 10px;
+        font-weight: 700; margin-bottom: 5px;
+    }
 
-        .territory-bar-wrapper {
-            margin-bottom: 12px;
-        }
+    .territory-bar {
+        width: 100%; height: 8px; background: linear-gradient(90deg, #8f2c2c, #c94a4a);
+        border-radius: 5px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1);
+    }
 
-        .territory-labels {
-            display: flex;
-            justify-content: space-between;
-            font-size: 10.5px;
-            font-weight: 700;
-            margin-bottom: 4px;
-        }
+    .territory-fill-blue {
+        height: 100%; width: 50%; border-radius: 5px 0 0 5px;
+        background: linear-gradient(90deg, #1f6fe0, #5aa6ff);
+        transition: width 0.35s ease;
+    }
 
-        .territory-bar {
-            width: 100%;
-            height: 7px;
-            background: #da3633;
-            border-radius: 4px;
-            overflow: hidden;
-            display: flex;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-        }
+    /* ----------------------------- Кнопки ---------------------------------- */
+    .speed-controls { display: flex; gap: 5px; }
 
-        .territory-fill-blue {
-            height: 100%;
-            background: linear-gradient(90deg, #0d59c8, #58a6ff);
-            width: 50%;
-            transition: width 0.3s ease;
-        }
+    .speed-btn {
+        flex: 1; padding: 7px 3px; background: rgba(255, 255, 255, 0.03);
+        border: 1px solid var(--line); color: var(--muted); border-radius: 8px;
+        font-size: 11px; font-weight: 700; cursor: pointer; transition: 0.15s;
+    }
+    .speed-btn:hover { border-color: var(--line-strong); color: var(--txt); }
+    .speed-btn.active {
+        background: var(--accent-soft); border-color: rgba(102, 227, 196, 0.55);
+        color: var(--accent);
+    }
+    .speed-btn.paused-active {
+        background: rgba(240, 192, 90, 0.14); border-color: rgba(240, 192, 90, 0.5); color: var(--gold);
+    }
 
-        .speed-controls {
-            display: flex;
-            gap: 5px;
-            margin-bottom: 8px;
-        }
+    .control-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 
-        .speed-btn {
-            flex: 1;
-            padding: 7px 4px;
-            background: #161b22;
-            border: 1px solid #30363d;
-            color: var(--text-muted);
-            border-radius: 6px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
+    .control-btn {
+        padding: 8px 6px; background: rgba(255, 255, 255, 0.035);
+        border: 1px solid var(--line); color: var(--txt); border-radius: 8px;
+        font-size: 10.5px; font-weight: 650; cursor: pointer; transition: 0.15s; text-align: center;
+    }
+    .control-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); border-color: var(--line-strong); }
+    .control-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .control-btn.primary {
+        background: var(--accent-soft); border-color: rgba(102, 227, 196, 0.42); color: var(--accent);
+    }
+    .control-btn.primary:hover:not(:disabled) { background: rgba(102, 227, 196, 0.22); }
+    .control-btn.danger { background: rgba(255, 115, 115, 0.1); border-color: rgba(255, 115, 115, 0.35); color: #ffb3b3; }
+    .wide { grid-column: 1 / -1; }
 
-        .speed-btn:hover {
-            border-color: var(--blue-primary);
-            color: var(--text-main);
-        }
+    /* ------------------------------ Журнал --------------------------------- */
+    .combat-log-list {
+        height: 104px; overflow-y: auto; font-size: 10.5px; line-height: 1.45;
+        display: flex; flex-direction: column; gap: 2px;
+    }
+    .combat-log-list::-webkit-scrollbar { width: 4px; }
+    .combat-log-list::-webkit-scrollbar-thumb { background: rgba(126, 152, 180, 0.25); border-radius: 3px; }
 
-        .speed-btn.active {
-            background: rgba(88, 166, 255, 0.18);
-            border-color: var(--blue-primary);
-            color: var(--blue-primary);
-            box-shadow: 0 0 10px rgba(88, 166, 255, 0.25);
-        }
+    .log-entry { padding: 2px 3px; border-radius: 4px; }
+    .log-entry:hover { background: rgba(255, 255, 255, 0.03); }
+    .log-time { color: #5d6d7e; margin-right: 5px; font-family: ui-monospace, monospace; font-size: 9.5px; }
 
-        .speed-btn.paused-active {
-            background: rgba(210, 153, 34, 0.2);
-            border-color: var(--yellow-warn);
-            color: var(--yellow-warn);
-            box-shadow: 0 0 10px rgba(210, 153, 34, 0.2);
-        }
+    /* -------------------------------- Таби --------------------------------- */
+    .tabs {
+        display: flex; gap: 4px; padding: 4px; border-radius: 11px;
+        background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line);
+    }
+    .tab-btn {
+        flex: 1; padding: 7px 2px; border: 0; border-radius: 8px; cursor: pointer;
+        background: transparent; color: var(--muted); font-size: 9.5px; font-weight: 700;
+        transition: 0.15s; white-space: nowrap;
+    }
+    .tab-btn:hover { color: var(--txt); }
+    .tab-btn.active { background: rgba(255, 255, 255, 0.07); color: var(--accent); }
 
-        .control-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
-            margin-bottom: 10px;
-        }
+    .tab-pane { display: none; flex-direction: column; gap: 9px; }
+    .tab-pane.active { display: flex; }
 
-        .control-btn {
-            width: 100%;
-            padding: 8px 6px;
-            background: #21262d;
-            border: 1px solid #30363d;
-            color: var(--text-main);
-            border-radius: 6px;
-            font-size: 11px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s, border-color 0.2s;
-            text-align: center;
-        }
+    .empty-hint {
+        font-size: 10.5px; color: var(--muted); line-height: 1.5;
+        border: 1px dashed var(--line); border-radius: 10px; padding: 12px; text-align: center;
+    }
 
-        .control-btn:hover {
-            background: #30363d;
-            border-color: var(--blue-primary);
-        }
+    .unit-meta { font-size: 10.5px; color: var(--muted); letter-spacing: 0.02em; }
 
-        .control-btn.danger {
-            background: rgba(137, 24, 24, 0.75);
-            border-color: #da3633;
-            color: #ffdcd7;
-        }
+    .hp-bar-bg {
+        width: 100%; height: 8px; background: rgba(0, 0, 0, 0.6); border-radius: 5px;
+        overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .hp-bar-fill {
+        height: 100%; width: 100%; background: var(--green);
+        transition: width 0.18s linear, background-color 0.3s;
+    }
 
-        .control-btn.danger:hover {
-            background: #b62324;
-        }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 4px; }
 
-        .combat-log-box {
-            background: rgba(4, 7, 12, 0.85);
-            border: 1px solid var(--border-subtle);
-            border-radius: 6px;
-            padding: 8px;
-        }
+    .chip {
+        padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.03); color: var(--muted);
+        font-size: 9.5px; font-weight: 650; cursor: pointer; transition: 0.15s;
+    }
+    .chip:hover:not(.disabled) { border-color: var(--line-strong); color: var(--txt); }
+    .chip.on { background: var(--accent-soft); border-color: rgba(102, 227, 196, 0.5); color: var(--accent); }
+    .chip.disabled { opacity: 0.3; cursor: not-allowed; }
 
-        .combat-log-title {
-            font-size: 10px;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            color: var(--text-muted);
-            margin-bottom: 5px;
-            font-weight: 700;
-            display: flex;
-            justify-content: space-between;
-        }
+    .field-label {
+        display: block; font-size: 8.5px; letter-spacing: 0.16em; text-transform: uppercase;
+        color: var(--muted); font-weight: 800; margin: 2px 0 4px;
+    }
 
-        .clear-log-btn {
-            cursor: pointer;
-            color: var(--blue-primary);
-        }
+    /* ------------------------- Картки виробництва -------------------------- */
+    .item-card {
+        border: 1px solid var(--line); border-radius: 10px; padding: 8px 9px;
+        background: rgba(0, 0, 0, 0.2); display: flex; flex-direction: column; gap: 5px;
+    }
+    .item-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+    .item-head b { font-size: 11px; font-weight: 700; }
+    .item-head span { font-size: 9.5px; color: var(--muted); }
+    .item-sub { font-size: 9.5px; color: var(--muted); line-height: 1.4; }
+    .item-actions { display: flex; gap: 5px; }
+    .mini-btn {
+        flex: 1; padding: 5px 6px; border-radius: 7px; cursor: pointer; font-size: 9.5px; font-weight: 700;
+        background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); color: var(--txt);
+    }
+    .mini-btn:hover:not(:disabled) { border-color: var(--line-strong); background: rgba(255, 255, 255, 0.09); }
+    .mini-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .mini-btn.accent { background: var(--accent-soft); border-color: rgba(102, 227, 196, 0.4); color: var(--accent); }
 
-        .combat-log-list {
-            height: 92px;
-            overflow-y: auto;
-            font-size: 10.5px;
-            line-height: 1.4;
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-        }
+    .badge-done { color: var(--green); font-size: 9.5px; font-weight: 700; }
 
-        .log-entry {
-            padding: 2px 4px;
-            border-radius: 3px;
-            background: rgba(255, 255, 255, 0.02);
-        }
+    /* ---------------------------- Маркери юнітів --------------------------- */
+    .unit-marker { display: flex; flex-direction: column; align-items: center; cursor: grab; }
+    .unit-marker.locked { cursor: pointer; }
 
-        .log-time {
-            color: #6e7681;
-            margin-right: 4px;
-            font-family: monospace;
-        }
+    .unit-card {
+        width: 40px; height: 40px; border-radius: 9px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 10px; color: #fff; position: relative;
+        border: 2px solid rgba(255, 255, 255, 0.85);
+        box-shadow: 0 5px 16px rgba(0, 0, 0, 0.75);
+        transition: transform 0.15s, filter 0.25s, opacity 0.25s, border-color 0.2s;
+    }
+    .unit-card:hover { transform: scale(1.12); z-index: 999; }
+    .unit-blue { background: linear-gradient(140deg, #1657b8, #4f9dff); }
+    .unit-red { background: linear-gradient(140deg, #a52a2a, #ff6b6b); }
+    .unit-sub { font-size: 7px; font-weight: 700; opacity: 0.92; margin-top: 1px; letter-spacing: 0.04em; }
 
-        .unit-marker {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            cursor: grab;
-        }
+    .unit-retreated { filter: grayscale(0.85); opacity: 0.5; border-style: dashed; }
+    .unit-destroyed { filter: grayscale(1); opacity: 0.28; border-style: dotted; border-color: var(--red); }
+    .unit-pocket { border-color: var(--gold) !important; box-shadow: 0 0 16px rgba(240, 192, 90, 0.9); }
+    .unit-selected { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-        .unit-marker:active {
-            cursor: grabbing;
-        }
+    .unit-badges {
+        position: absolute; top: -10px; right: -10px; min-width: 15px; text-align: center;
+        font-size: 8.5px; line-height: 1; padding: 2px 3px; border-radius: 6px;
+        background: #060910; border: 1px solid var(--line-strong); color: #fff; white-space: nowrap;
+    }
 
-        .unit-card {
-            width: 42px;
-            height: 42px;
-            border-radius: 7px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            font-weight: 800;
-            font-size: 11px;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.85);
-            border: 2px solid #ffffff;
-            transition: transform 0.15s ease, filter 0.3s, opacity 0.3s;
-            position: relative;
-        }
+    .unit-label {
+        background: rgba(6, 9, 16, 0.9); color: #eaf2fa; font-size: 9px; font-weight: 600;
+        padding: 2px 6px; border-radius: 5px; margin-top: 3px; white-space: nowrap;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
 
-        .unit-card:hover {
-            transform: scale(1.14);
-            z-index: 999;
-        }
+    /* на оглядовому масштабі підписи тільки заважають */
+    body.zoom-far .unit-label { display: none; }
 
-        .unit-blue {
-            background: linear-gradient(135deg, #0d59c8, #418bee);
-            color: #ffffff;
-        }
+    .unit-hp { width: 40px; height: 4px; background: rgba(0, 0, 0, 0.8); border-radius: 3px; margin-top: 2px; overflow: hidden; }
+    .unit-hp > div { height: 100%; background: var(--green); width: 100%; transition: width 0.18s linear; }
 
-        .unit-red {
-            background: linear-gradient(135deg, #c92a2a, #ff6b6b);
-            color: #ffffff;
-        }
+    /* ----------------------------- Легенда --------------------------------- */
+    .map-legend {
+        position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 900;
+        display: flex; flex-wrap: wrap; gap: 14px; padding: 7px 14px;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
+        font-size: 10px; color: var(--muted); backdrop-filter: blur(10px); max-width: 640px;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-color { width: 11px; height: 11px; border-radius: 3px; }
 
-        .unit-sub {
-            font-size: 7.5px;
-            font-weight: 600;
-            opacity: 0.9;
-            margin-top: 1px;
-        }
+    /* ------------------------------ Модалка -------------------------------- */
+    .modal-backdrop {
+        position: fixed; inset: 0; z-index: 2000; display: none; align-items: center;
+        justify-content: center; padding: 16px; background: rgba(3, 6, 10, 0.8);
+        backdrop-filter: blur(7px);
+    }
+    .modal-backdrop.open { display: flex; }
 
-        .unit-retreated {
-            filter: grayscale(0.9);
-            opacity: 0.45;
-            border-style: dashed;
-        }
+    .modal-card {
+        width: 100%; max-width: 500px; background: var(--panel-2);
+        border: 1px solid var(--line-strong); border-radius: 16px; padding: 18px;
+        max-height: 90vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.8);
+    }
 
-        .unit-label {
-            background: rgba(10, 14, 20, 0.92);
-            color: #f0f6fc;
-            font-size: 9.5px;
-            font-weight: 600;
-            padding: 2px 6px;
-            border-radius: 4px;
-            margin-top: 3px;
-            white-space: nowrap;
-            border: 1px solid rgba(240, 246, 252, 0.18);
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
-        }
+    .field-input, .field-select {
+        width: 100%; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--line);
+        border-radius: 8px; padding: 8px 10px; color: #eef5fb; font-size: 12px;
+        outline: none; font-family: inherit;
+    }
+    .field-input:focus, .field-select:focus { border-color: rgba(102, 227, 196, 0.55); }
 
-        .hp-bar-bg {
-            width: 42px;
-            height: 5px;
-            background: rgba(0, 0, 0, 0.85);
-            border-radius: 3px;
-            margin-top: 2px;
-            overflow: hidden;
-            border: 1px solid rgba(255, 255, 255, 0.25);
-        }
+    .place-hint {
+        position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%); z-index: 1500;
+        display: none; padding: 9px 16px; border-radius: 10px; font-size: 11.5px; font-weight: 700;
+        background: rgba(8, 12, 18, 0.95); border: 1px solid rgba(240, 192, 90, 0.6); color: var(--gold);
+    }
+    .place-hint.visible { display: block; }
 
-        .hp-bar-fill {
-            height: 100%;
-            background: var(--green-ok);
-            width: 100%;
-            transition: width 0.15s linear, background-color 0.3s;
-        }
+    .net-status { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; }
 
-        .map-legend {
-            position: absolute;
-            bottom: 24px;
-            left: 16px;
-            z-index: 900;
-            background: var(--bg-panel);
-            border: 1px solid var(--border-subtle);
-            border-radius: 8px;
-            padding: 8px 12px;
-            font-size: 11px;
-            display: flex;
-            gap: 14px;
-            backdrop-filter: blur(8px);
-        }
+    /* --------------------------- Картка події ------------------------------ */
+    .event-card {
+        position: absolute; top: 74px; left: 50%; transform: translateX(-50%) translateY(-14px);
+        z-index: 1600; width: min(440px, calc(100vw - 40px));
+        background: linear-gradient(160deg, rgba(16, 24, 33, 0.98), rgba(10, 15, 22, 0.98));
+        border: 1px solid var(--line-strong); border-radius: 14px; padding: 14px 16px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+        opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+        display: flex; flex-direction: column; gap: 7px;
+    }
+    .event-card.visible { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+    .event-card .ev-kicker { font-size: 8.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); font-weight: 800; }
+    .event-card h3 { font-size: 14px; font-weight: 800; letter-spacing: 0.01em; }
+    .event-card p { font-size: 11px; line-height: 1.5; color: #b7c6d4; }
+    .event-effect {
+        font-size: 10.5px; font-weight: 700; color: var(--accent);
+        background: var(--accent-soft); border-radius: 7px; padding: 6px 9px;
+    }
+    .event-card .ev-close {
+        align-self: flex-end; font-size: 10px; color: var(--muted); cursor: pointer;
+        border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px;
+    }
+    .event-card .ev-close:hover { color: var(--txt); border-color: var(--line-strong); }
 
-        .legend-item {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
+    .progress {
+        height: 5px; border-radius: 4px; background: rgba(255, 255, 255, 0.07); overflow: hidden;
+    }
+    .progress > div { height: 100%; background: linear-gradient(90deg, #2f9e7c, var(--accent)); }
 
-        .legend-color {
-            width: 12px;
-            height: 12px;
-            border-radius: 3px;
-        }
+    /* --------------------------- Таблиця втрат ---------------------------- */
+    .loss-table { display: flex; flex-direction: column; gap: 3px; }
 
-        .legend-blue {
-            background: rgba(31, 111, 235, 0.65);
-            border: 1px solid #58a6ff;
-        }
+    .loss-row {
+        display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center;
+        padding: 6px 9px; border-radius: 7px; font-size: 11px;
+        background: rgba(0, 0, 0, 0.22); border: 1px solid transparent;
+    }
+    .loss-row > span:nth-child(2), .loss-row > span:nth-child(3) {
+        min-width: 68px; text-align: right; font-variant-numeric: tabular-nums;
+    }
+    .loss-head { font-size: 8.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); background: transparent; padding: 0 9px 3px; }
+    .loss-total { border-color: rgba(126, 152, 180, 0.28); font-weight: 700; }
 
-        .legend-red {
-            background: rgba(218, 54, 51, 0.65);
-            border: 1px solid #ff7b72;
-        }
+    /* ------------------------- Конструкторське бюро ------------------------ */
+    .custom-form { display: flex; flex-direction: column; gap: 6px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .auto-row {
+        display: flex; align-items: center; justify-content: space-between;
+        font-size: 11px; color: var(--txt); gap: 8px; cursor: pointer;
+    }
+    input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
 
-        .legend-line {
-            border-bottom: 3px dashed #ff4d4d;
-            height: 6px;
-        }
-    </style>
+    /* ---------------------------- Брифінг --------------------------------- */
+    .briefing {
+        position: fixed; inset: 0; z-index: 3000; display: none; align-items: center; justify-content: center;
+        padding: 20px; background: radial-gradient(circle at 50% 30%, rgba(10, 24, 34, 0.92), rgba(3, 6, 10, 0.97));
+        backdrop-filter: blur(9px);
+    }
+    .briefing.open { display: flex; }
+    .briefing-card {
+        width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 12px;
+        background: linear-gradient(160deg, rgba(16, 24, 33, 0.98), rgba(8, 13, 20, 0.98));
+        border: 1px solid rgba(102, 227, 196, 0.35); border-radius: 18px; padding: 24px;
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.8), 0 0 50px rgba(102, 227, 196, 0.07);
+    }
+    .briefing-kicker { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
+    .briefing-card h2 { font-size: 26px; font-weight: 800; letter-spacing: 0.02em; }
+    .briefing-card p { font-size: 12.5px; line-height: 1.6; color: #b7c6d4; }
+    .briefing-card ul { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .briefing-card li { font-size: 11.5px; line-height: 1.5; color: #9fb0c0; padding-left: 18px; position: relative; }
+    .briefing-card li::before { content: '▸'; position: absolute; left: 0; color: var(--accent); }
+    .briefing-note { font-size: 10px; color: var(--muted); line-height: 1.5; }
+    .briefing-card .control-btn { width: 100%; padding: 12px 16px; font-size: 12.5px; letter-spacing: 0.06em; }
 
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    @media (max-width: 1320px) {
+        .topbar-stats .tstat:nth-child(4) { display: none; }
+    }
+    @media (max-width: 1180px) {
+        .panel-left { width: 300px; }
+        .panel-right { width: 330px; }
+        .brand p { display: none; }
+    }
+    @media (max-width: 960px) {
+        .panel-right { display: none; }
+        .topbar-stats .tstat:nth-child(3) { display: none; }
+    }
+</style>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 </head>
 <body>
 
-<div id="app-container">
+<div id="app">
     <div id="map"></div>
     <canvas id="canvas-overlay"></canvas>
 
-    <div class="ui-panel">
-        <div class="panel-header">
-            <h2>Штаб ЛБЗ — Україна 2023</h2>
-            <span class="status-dot-live" id="pulse-dot" title="Статус симуляції"></span>
+    <!-- Верхня панель -->
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-mark">◈</div>
+            <div>
+                <h1>Східний фронт</h1>
+                <p>Оперативний штаб · 2023</p>
+            </div>
         </div>
-        <p class="panel-desc">
-            Переміщуйте бригади через Дніпро чи на Донбасі для створення плацдармів. Захоплена територія надійно фіксується.
-        </p>
-
-        <div class="player-identity">
-            <input type="text" id="playerCallsignInput" placeholder="Ваш позивний..." maxlength="18">
-            <button type="button" id="save-callsign-btn">Зберегти</button>
+        <div class="topbar-stats">
+            <div class="tstat"><label>Дата</label><b id="sim-date">01.01.2023</b></div>
+            <div class="tstat"><label>Темп</label><b id="speed-label">Пауза</b></div>
+            <div class="tstat"><label>Онлайн</label><b id="online-players">1</b></div>
+            <div class="tstat"><label>ЛБЗ</label><b id="front-status">—</b></div>
         </div>
+        <div class="net">
+            <span id="net-status">…</span>
+            <span class="dot" id="pulse-dot" title="Статус симуляції"></span>
+        </div>
+    </header>
 
-        <div class="status-tracker">
-            <div class="status-row">
-                <span>Оперативна дата:</span>
-                <span class="val-warn" id="sim-date">01.01.2023</span>
-            </div>
-            <div class="status-row">
-                <span>Темп симуляції:</span>
-                <span class="val-warn" id="speed-label">Пауза</span>
-            </div>
-            <div class="status-row">
-                <span>Командирів онлайн:</span>
-                <span class="val-blue" id="online-players">1</span>
-            </div>
-            <div class="status-row">
-                <span>Боєздатність ЗСУ:</span>
-                <span class="val-blue" id="blue-active-stat">7 / 7</span>
-            </div>
-            <div class="status-row">
-                <span>Боєздатність ВС:</span>
-                <span class="val-red" id="red-active-stat">6 / 6</span>
-            </div>
-            <div class="status-row">
-                <span>Оперативна обстановка:</span>
-                <span class="val-warn" id="combat-status">Пауза</span>
+    <!-- Ліва панель: командування та економіка -->
+    <aside class="panel panel-left">
+        <div class="block">
+            <div class="block-title"><span>Ресурси</span><span id="combat-status">Пауза</span></div>
+            <div class="res-grid">
+                <div class="res logi"><span>Постачання</span><b id="res-logi">0</b><i id="rate-logi">+0</i></div>
+                <div class="res ind"><span>Оборонпром</span><b id="res-ind">0</b><i id="rate-ind">+0</i></div>
+                <div class="res sci"><span>Наука</span><b id="res-res">0</b><i id="rate-res">+0</i></div>
             </div>
         </div>
 
-        <div class="territory-bar-wrapper">
+        <div class="block">
             <div class="territory-labels">
-                <span class="val-blue" id="blue-territory-pct">Контроль ЗСУ: 50%</span>
+                <span class="val-blue" id="blue-territory-pct">ЗСУ: 50%</span>
                 <span class="val-red" id="red-territory-pct">Окупація: 50%</span>
             </div>
-            <div class="territory-bar">
-                <div class="territory-fill-blue" id="territory-fill-blue"></div>
+            <div class="territory-bar"><div class="territory-fill-blue" id="territory-fill-blue"></div></div>
+            <div class="status-row" style="margin-top:8px"><span>Боєздатні частини</span><span><b class="val-blue" id="blue-active-stat">0/0</b> <span style="color:#4a5a6b">·</span> <b class="val-red" id="red-active-stat">0/0</b></span></div>
+            <div class="status-row"><span>У котлах</span><span class="val-warn" id="pocket-stat">0</span></div>
+            <div class="status-row"><span>Безповоротні втрати</span><span class="val-red" id="losses-stat">0</span></div>
+            <div class="status-row"><span>Втрати сторін (особ.)</span><span><b class="val-blue" id="loss-personnel-blue">0</b> <span style="color:#4a5a6b">·</span> <b class="val-red" id="loss-personnel-red">0</b></span></div>
+        </div>
+
+        <div class="block">
+            <div class="block-title">Темп симуляції</div>
+            <div class="speed-controls">
+                <button class="speed-btn paused-active" id="btn-speed-0" onclick="setGameSpeed(0)">⏸</button>
+                <button class="speed-btn" id="btn-speed-1" onclick="setGameSpeed(1)">1×</button>
+                <button class="speed-btn" id="btn-speed-2" onclick="setGameSpeed(2)">2×</button>
+                <button class="speed-btn" id="btn-speed-5" onclick="setGameSpeed(5)">5×</button>
+                <button class="speed-btn" id="btn-speed-10" onclick="setGameSpeed(10)">10×</button>
             </div>
         </div>
 
-        <div class="speed-controls">
-            <button type="button" class="speed-btn paused-active" data-speed="0" id="btn-speed-0">⏸ Пауза</button>
-            <button type="button" class="speed-btn" data-speed="1" id="btn-speed-1">1x</button>
-            <button type="button" class="speed-btn" data-speed="2" id="btn-speed-2">2x</button>
-            <button type="button" class="speed-btn" data-speed="5" id="btn-speed-5">5x</button>
-        </div>
-
-        <div class="control-grid">
-            <button type="button" class="control-btn" id="toggle-ai-btn">ШІ Ворога: Ручний</button>
-            <button type="button" class="control-btn" id="toggle-range-btn">Радіус вогню: Вимк</button>
-            <button type="button" class="control-btn" id="center-map-btn">🎯 Центр фронту</button>
-            <button type="button" class="control-btn danger" id="reset-lbz-btn">↺ Скинути ЛБЗ</button>
-        </div>
-
-        <div class="combat-log-box">
-            <div class="combat-log-title">
-                <span>Журнал бойових дій</span>
-                <span class="clear-log-btn" id="clear-log-btn">Очистити</span>
+        <div class="block">
+            <div class="block-title">Командування</div>
+            <div class="player-identity" style="display:flex;gap:6px;margin-bottom:8px;">
+                <input type="text" id="playerCallsignInput" class="field-input" placeholder="Позивний" maxlength="18">
+                <button class="mini-btn" style="flex:0 0 78px;" onclick="savePlayerCallsign()">Зберегти</button>
             </div>
-            <div class="combat-log-list" id="combat-log-list">
-                <div class="log-entry"><span class="log-time">[00:00]</span> Штаб розгорнуто. Очікування наказу...</div>
+            <div class="control-grid">
+                <button class="control-btn primary wide" onclick="openDeployModal()">➕ Розгорнути підрозділ</button>
+                <button class="control-btn" id="toggle-ai-btn" onclick="toggleRedAI()">ШІ ворога: ручний</button>
+                <button class="control-btn" id="toggle-range-btn" onclick="toggleRangeCircles()">Радіуси: вимк</button>
+                <button class="control-btn" onclick="fitUkraine()">🇺🇦 Вся Україна</button>
+                <button class="control-btn" onclick="centerMapView()">🎯 Центр фронту</button>
+                <button class="control-btn danger wide" onclick="resetFrontline()">↺ Скинути</button>
             </div>
         </div>
+
+        <div class="block">
+            <div class="block-title">
+                <span>Журнал операцій</span>
+                <span style="cursor:pointer;color:var(--accent);letter-spacing:0;" onclick="clearCombatLog()">очистити</span>
+            </div>
+            <div class="combat-log-list" id="combat-log-list"></div>
+        </div>
+    </aside>
+
+    <!-- Права панель: таби -->
+    <aside class="panel panel-right">
+        <nav class="tabs">
+            <button class="tab-btn active" data-tab="unit" onclick="switchTab('unit')">Підрозділ</button>
+            <button class="tab-btn" data-tab="depots" onclick="switchTab('depots')">Склади</button>
+            <button class="tab-btn" data-tab="industry" onclick="switchTab('industry')">Оборонпром</button>
+            <button class="tab-btn" data-tab="science" onclick="switchTab('science')">Наука</button>
+            <button class="tab-btn" data-tab="losses" onclick="switchTab('losses')">Втрати</button>
+        </nav>
+
+        <!-- Підрозділ -->
+        <div class="tab-pane active" id="pane-unit">
+            <div id="unit-empty" class="empty-hint">Виберіть підрозділ на карті, щоб віддати наказ, змінити оснащення або окопатись.</div>
+            <div id="unit-details" style="display:none;flex-direction:column;gap:8px;">
+                <div class="panel-header">
+                    <h2 id="sel-name">Підрозділ</h2>
+                    <span class="close-x" onclick="selectUnit(null)">×</span>
+                </div>
+                <div class="unit-meta" id="sel-meta"></div>
+                <div class="status-row"><span>Боєздатність</span><span id="sel-hp-text" class="val-green">100%</span></div>
+                <div class="hp-bar-bg"><div class="hp-bar-fill" id="sel-hp-bar"></div></div>
+                <div class="status-row"><span>Окопування</span><span class="val-blue" id="sel-entrench">0.0 / 3</span></div>
+                <div class="status-row"><span>Постачання</span><span class="val-green" id="sel-supply">OK</span></div>
+                <div class="status-row"><span>Вогонь / оборона</span><span class="val-warn" id="sel-power">0 / 0</span></div>
+                <div class="field-label">Оснащення <span id="sel-slots" class="val-accent"></span></div>
+                <div class="chip-row" id="sel-equipment"></div>
+                <div class="control-grid" style="margin-top:2px;">
+                    <button class="control-btn" id="sel-dig-btn" onclick="toggleDigSelected()">⛨ Окопатись</button>
+                    <button class="control-btn" id="sel-break-btn" onclick="breakOutSelected()">🏃 Прорив</button>
+                    <button class="control-btn" onclick="centerSelectedUnit()">📍 На карті</button>
+                    <button class="control-btn danger" onclick="disbandSelected()">✖ Розформувати</button>
+                </div>
+                <div class="item-sub" id="sel-actions-note"></div>
+            </div>
+        </div>
+
+        <!-- Склади -->
+        <div class="tab-pane" id="pane-depots">
+            <div class="block-title"><span>Складська мережа</span><span class="val-warn" id="depot-count">0</span></div>
+            <div class="item-sub">Підрозділ отримує постачання від найближчого складу. Переріжте шлях диверсією або оточенням — і частина потрапить у котел.</div>
+            <button class="control-btn primary" onclick="startDepotPlacement()">🏭 Побудувати склад</button>
+            <div id="depot-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+
+        <!-- Оборонпром -->
+        <div class="tab-pane" id="pane-industry">
+            <div class="block-title"><span>Виробництво</span><span class="val-accent" id="ind-balance">0</span></div>
+            <div class="item-sub">Виготовлене спорядження надходить на склад і видається підрозділам у вкладці «Підрозділ».</div>
+            <label class="auto-row block">
+                <span>Автовиробництво (тримати чергу заповненою)</span>
+                <input type="checkbox" id="auto-prod-toggle" onchange="toggleAutoProduction(this.checked)">
+            </label>
+            <div class="field-label">Черга виробництва</div>
+            <div id="prod-queue" style="display:flex;flex-direction:column;gap:5px;"></div>
+            <div class="field-label">Номенклатура</div>
+            <div id="prod-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+
+            <div class="block custom-form">
+                <div class="block-title"><span>Конструкторське бюро</span><span class="val-accent">власний зразок</span></div>
+                <div class="item-sub">Створіть своє спорядження (FPV, танк, РЕБ, броня) — воно з'явиться у виробництві й у слотах підрозділів.</div>
+                <input id="custom-name" class="field-input" maxlength="26" placeholder="Назва: FPV-10 «Шершень»">
+                <label class="field-label" for="custom-profile">Тип зразка</label>
+                <select id="custom-profile" class="field-select"></select>
+                <label class="field-label">Потужність · <span id="custom-power-label" class="val-accent">3</span></label>
+                <input type="range" id="custom-power" min="1" max="5" step="1" value="3" oninput="updateCustomPowerLabel()" onchange="updateCustomPowerLabel()">
+                <button class="mini-btn accent" onclick="createCustomItemFromForm()">Створити зразок</button>
+                <div id="custom-list" style="display:flex;flex-direction:column;gap:3px;"></div>
+            </div>
+        </div>
+
+        <!-- Втрати -->
+        <div class="tab-pane" id="pane-losses">
+            <div class="block-title"><span>Втрати сторін</span><span class="val-accent" id="losses-date">—</span></div>
+            <div class="item-sub">Накопичувальні безповоротні втрати з 01.01.2023 (оцінки, порядок величин реальний). Оновлюються щодоби.</div>
+            <div id="losses-table" class="loss-table"></div>
+        </div>
+
+        <!-- Наука -->
+        <div class="tab-pane" id="pane-science">
+            <div class="block-title"><span>Дослідження</span><span class="val-accent" id="sci-balance">0</span></div>
+            <div class="item-sub">Дослідження дають постійні бонуси всій армії. Відкривайте гілки поступово.</div>
+            <div id="research-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+    </aside>
+
+    <!-- Підказка розгортання -->
+    <div class="place-hint" id="place-hint">Клікніть на карті у своїй зоні (Esc — скасувати)</div>
+
+    <!-- Картка події -->
+    <div class="event-card" id="event-card">
+        <div class="ev-kicker" id="event-kicker">Подія</div>
+        <h3 id="event-title"></h3>
+        <p id="event-desc"></p>
+        <div class="event-effect" id="event-effect"></div>
+        <div class="ev-close" onclick="dismissEvent()">Закрити</div>
     </div>
 
+    <!-- Легенда -->
     <div class="map-legend">
-        <div class="legend-item">
-            <div class="legend-color legend-blue"></div>
-            <span>Контроль ЗСУ</span>
+        <div class="legend-item"><div class="legend-color" style="background:rgba(79,157,255,0.4);border:1px solid #4f9dff"></div><span>Вільна Україна</span></div>
+        <div class="legend-item"><div class="legend-color" style="background:rgba(255,115,115,0.45);border:1px solid #ff7373"></div><span>Тимчасово окуповано</span></div>
+        <div class="legend-item"><div class="legend-color" style="border-bottom:2px dashed #ff5b5b;height:6px"></div><span>ЛБЗ</span></div>
+        <div class="legend-item"><span style="color:#f0c05a">▣</span><span>склад</span></div>
+        <div class="legend-item"><span>⛨</span><span>окоп</span></div>
+        <div class="legend-item"><span style="color:#f0c05a">⚠</span><span>котел</span></div>
+    </div>
+</div>
+
+<!-- Брифінг -->
+<div class="briefing open" id="briefing">
+    <div class="briefing-card">
+        <div class="briefing-kicker">Оперативний симулятор · Східний фронт · 2023</div>
+        <h2>СХІДНИЙ ФРОНТ</h2>
+        <p>Ви — командувач угруповання ЗСУ. Тримайте рубіж, годуйте частини через склади, розвивайте оборонпром і науку та не дайте противнику прорвати оборону.</p>
+        <ul>
+            <li>Перетягуйте сині частини — за ними рухається лінія фронту, а ворог відходить.</li>
+            <li>Склад годує частини. Відрізаний склад або оточення — частина в котлі.</li>
+            <li>Виробляйте спорядження, автоматизуйте випуск і створюйте власні зразки в КБ.</li>
+            <li>Кнопка «Вся Україна» показує всю карту контролю, «Центр фронту» — бойові дії.</li>
+        </ul>
+        <button class="control-btn primary" onclick="startGameFromBriefing()">Почати операцію</button>
+        <div class="briefing-note">Керування: миша — вибір і перетягування частин, Esc — скасувати режим, 1–5 — темп симуляції.</div>
+    </div>
+</div>
+
+<!-- Модалка розгортання -->
+<div class="modal-backdrop" id="deploy-modal">
+    <div class="modal-card">
+        <div class="panel-header">
+            <h2>Розгортання підрозділу ЗСУ</h2>
+            <span class="close-x" onclick="closeDeployModal()">×</span>
         </div>
-        <div class="legend-item">
-            <div class="legend-color legend-red"></div>
-            <span>Окупована зона</span>
-        </div>
-        <div class="legend-item">
-            <div class="legend-color legend-line"></div>
-            <span>Лінія бойового зіткнення (ЛБЗ)</span>
+        <label class="field-label" for="deploy-type">Тип підрозділу</label>
+        <select id="deploy-type" class="field-select" onchange="onDeployTypeChange()"></select>
+        <label class="field-label" for="deploy-name">Назва / номер</label>
+        <input id="deploy-name" class="field-input" maxlength="24" placeholder="Напр. 110 ОМБр">
+        <div class="field-label">Оснащення зі складу <span id="deploy-slots" class="val-accent"></span></div>
+        <div class="chip-row" id="deploy-equipment"></div>
+        <div class="item-sub" id="deploy-stats"></div>
+        <div class="control-grid">
+            <button class="control-btn primary wide" onclick="startPlacement()">На карту →</button>
+            <button class="control-btn wide" onclick="closeDeployModal()">Скасувати</button>
         </div>
     </div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
-
-<script>
-(() => {
-    'use strict';
-
-    // =========================================================================
-    // 1. КЕШ DOM-ЕЛЕМЕНТІВ ТА КОНСТАНТИ
-    // =========================================================================
-    const dom = {
-        callsignInput: document.getElementById('playerCallsignInput'),
-        pulseDot: document.getElementById('pulse-dot'),
-        simDate: document.getElementById('sim-date'),
-        speedLabel: document.getElementById('speed-label'),
-        onlinePlayers: document.getElementById('online-players'),
-        blueActiveStat: document.getElementById('blue-active-stat'),
-        redActiveStat: document.getElementById('red-active-stat'),
-        combatStatus: document.getElementById('combat-status'),
-        blueTerritoryPct: document.getElementById('blue-territory-pct'),
-        redTerritoryPct: document.getElementById('red-territory-pct'),
-        territoryFillBlue: document.getElementById('territory-fill-blue'),
-        toggleAiBtn: document.getElementById('toggle-ai-btn'),
-        toggleRangeBtn: document.getElementById('toggle-range-btn'),
-        logList: document.getElementById('combat-log-list'),
-        speedBtns: Array.from(document.querySelectorAll('.speed-btn'))
-    };
-
-    const COMBAT_RANGE_DEG = 0.28;
-    const COMBAT_RANGE_SQ = COMBAT_RANGE_DEG * COMBAT_RANGE_DEG;
-    const DEFAULT_CENTER = [48.2, 36.2];
-
-    const baseFrontlinePoints = [
-        [46.50, 32.00], [46.68, 32.75], [46.85, 33.35], [47.05, 33.78],
-        [47.35, 34.25], [47.48, 35.15], [47.52, 35.80], [47.65, 36.30],
-        [47.78, 36.85], [47.98, 37.50], [48.15, 37.75], [48.58, 38.00],
-        [49.00, 38.10], [49.45, 38.00], [49.75, 37.65], [50.25, 36.95],
-        [50.45, 36.60]
-    ];
-
-    const pointNormals = baseFrontlinePoints.map((_, idx) => {
-        const prev = baseFrontlinePoints[Math.max(0, idx - 1)];
-        const next = baseFrontlinePoints[Math.min(baseFrontlinePoints.length - 1, idx + 1)];
-        const dLat = next[0] - prev[0];
-        const dLng = next[1] - prev[1];
-        const len = Math.hypot(dLat, dLng) || 1;
-        return { nLat: -dLng / len, nLng: dLat / len };
-    });
-
-    const defaultUnits = [
-        { id: 'b1', name: '35 ОБрМП', type: 'Морська піхота', side: 'blue', lat: 46.78, lng: 32.55, hp: 100, status: 'active' },
-        { id: 'b2', name: '124 ОБрТрО', type: 'ТрО', side: 'blue', lat: 47.12, lng: 33.45, hp: 100, status: 'active' },
-        { id: 'b3', name: '47 ОМБр', type: 'Механізована', side: 'blue', lat: 47.68, lng: 35.75, hp: 100, status: 'active' },
-        { id: 'b4', name: '72 ОМБр', type: 'Механізована', side: 'blue', lat: 47.92, lng: 36.75, hp: 100, status: 'active' },
-        { id: 'b5', name: '3 ОШБр', type: 'Штурмова', side: 'blue', lat: 48.55, lng: 37.65, hp: 100, status: 'active' },
-        { id: 'b6', name: '80 ДШБр', type: 'ДШВ', side: 'blue', lat: 49.40, lng: 37.60, hp: 100, status: 'active' },
-        { id: 'b7', name: '92 ОШБр', type: 'Штурмова', side: 'blue', lat: 50.15, lng: 36.60, hp: 100, status: 'active' },
-
-        { id: 'r1', name: '7 ДШД', type: 'Десант', side: 'red', lat: 46.52, lng: 32.95, hp: 100, status: 'active' },
-        { id: 'r2', name: '18 ЗВА', type: 'Армія', side: 'red', lat: 46.85, lng: 33.90, hp: 100, status: 'active' },
-        { id: 'r3', name: '58 ЗВА', type: 'Армія', side: 'red', lat: 47.35, lng: 35.90, hp: 100, status: 'active' },
-        { id: 'r4', name: '1 АК', type: 'Корпус', side: 'red', lat: 48.05, lng: 38.05, hp: 100, status: 'active' },
-        { id: 'r5', name: '2 АК', type: 'Корпус', side: 'red', lat: 48.75, lng: 38.35, hp: 100, status: 'active' },
-        { id: 'r6', name: '1 ТА', type: 'Танкова', side: 'red', lat: 49.65, lng: 38.10, hp: 100, status: 'active' }
-    ];
-
-    // =========================================================================
-    // 2. СТАН ДОДАТКУ
-    // =========================================================================
-    let pointOffsets = new Array(baseFrontlinePoints.length).fill(0);
-    let units = structuredClone(defaultUnits);
-    const unitViews = new Map(); // id -> { marker, circle, card, hpBar }
-
-    let isRedAIEnabled = false;
-    let showRangeCircles = false;
-    let gameSpeed = 0;
-    let simDate = new Date(2023, 0, 1);
-    let dateAccumulator = 0;
-    let lastFrameTime = performance.now();
-    let localDraggingId = null;
-    let localCommandLockUntil = 0;
-    let lastSyncOffsetsTime = 0;
-    let lastCombatStateText = '';
-    let lastFormattedDate = '01.01.2023';
-
-    const projectiles = [];
-    const explosions = [];
-
-    // =========================================================================
-    // 3. FIREBASE ТА ПРИСУТНІСТЬ
-    // =========================================================================
-    const firebaseConfig = {
-        apiKey: "AIzaSyCeWM1wdHdN6bIXFXTqHXO7WgJNJK53nwk",
-        authDomain: "storinka-d7bd6.firebaseapp.com",
-        databaseURL: "https://storinka-d7bd6-default-rtdb.europe-west1.firebasedatabase.app",
-        projectId: "storinka-d7bd6",
-        storageBucket: "storinka-d7bd6.appspot.com",
-        messagingSenderId: "317173750408",
-        appId: "1:317173750408:web:62d09563fc750e20589d3d",
-        measurementId: "G-5HX3ES92NE"
-    };
-
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database();
-    const gameRef = db.ref('multiplayer_lbz_v6');
-    const presenceRef = db.ref('multiplayer_presence_v6');
-
-    const clientId = localStorage.getItem('lbz_client_id') || (() => {
-        const id = 'cmd_' + Math.random().toString(36).slice(2, 10);
-        localStorage.setItem('lbz_client_id', id);
-        return id;
-    })();
-
-    let playerCallsign = localStorage.getItem('lbz_callsign') || ('Командир-' + clientId.slice(4, 7).toUpperCase());
-    dom.callsignInput.value = playerCallsign;
-    const myPresenceRef = presenceRef.child(clientId);
-
-    function sendPresencePing() {
-        myPresenceRef.set({
-            callsign: playerCallsign,
-            lastSeen: firebase.database.ServerValue.TIMESTAMP
-        });
-    }
-
-    function savePlayerCallsign() {
-        const val = dom.callsignInput.value.trim();
-        if (!val) return;
-        playerCallsign = val;
-        localStorage.setItem('lbz_callsign', playerCallsign);
-        sendPresencePing();
-        addCombatLog(`Позивний змінено на: ${playerCallsign}`, '#58a6ff');
-    }
-
-    db.ref('.info/connected').on('value', (snap) => {
-        if (snap.val() === true) {
-            myPresenceRef.onDisconnect().remove();
-            sendPresencePing();
-        }
-    });
-    setInterval(sendPresencePing, 5000);
-
-    presenceRef.on('value', (snap) => {
-        const now = Date.now();
-        let count = 0;
-        snap.forEach((c) => {
-            const val = c.val();
-            if (val && now - val.lastSeen < 15000) count++;
-        });
-        dom.onlinePlayers.textContent = String(Math.max(1, count));
-    });
-
-    // =========================================================================
-    // 4. КАРТА ТА ШАРИ КОНТРОЛЮ
-    // =========================================================================
-    const map = L.map('map', {
-        center: DEFAULT_CENTER,
-        zoom: 7,
-        minZoom: 6,
-        maxZoom: 12,
-        zoomControl: false
-    });
-
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Tiles &copy; Esri',
-        maxZoom: 18
-    }).addTo(map);
-
-    map.createPane('controlZonesPane');
-    map.getPane('controlZonesPane').style.zIndex = 350;
-
-    const redZoneLayer = L.polygon([], {
-        color: 'transparent',
-        fillColor: '#da3633',
-        fillOpacity: 0.28,
-        pane: 'controlZonesPane'
-    }).addTo(map);
-
-    const blueZoneLayer = L.polygon([], {
-        color: 'transparent',
-        fillColor: '#1f6beb',
-        fillOpacity: 0.24,
-        pane: 'controlZonesPane'
-    }).addTo(map);
-
-    const frontlinePolyline = L.polyline([], {
-        color: '#ff4d4d',
-        weight: 4,
-        dashArray: '8, 6',
-        lineCap: 'round'
-    }).addTo(map);
-
-    const canvas = document.getElementById('canvas-overlay');
-    const ctx = canvas.getContext('2d');
-
-    function resizeCanvas() {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resizeCanvas);
-    resizeCanvas();
-
-    map.on('move', () => {
-        projectiles.length = 0;
-        explosions.length = 0;
-    });
-
-    // =========================================================================
-    // 5. ЖУРНАЛ ТА ІНТЕРФЕЙС
-    // =========================================================================
-    function addCombatLog(message, color = '#c9d1d9') {
-        const now = new Date();
-        const timeStr = [now.getHours(), now.getMinutes(), now.getSeconds()]
-            .map((n) => String(n).padStart(2, '0'))
-            .join(':');
-        const item = document.createElement('div');
-        item.className = 'log-entry';
-        item.style.color = color;
-        item.innerHTML = `<span class="log-time">[${timeStr}]</span> ${message}`;
-        dom.logList.prepend(item);
-
-        while (dom.logList.children.length > 35) {
-            dom.logList.removeChild(dom.logList.lastElementChild);
-        }
-    }
-
-    function updateHpBar(u, view) {
-        if (!view) return;
-        const clampedHp = Math.max(0, u.hp);
-        view.hpBar.style.width = `${clampedHp}%`;
-        view.hpBar.style.backgroundColor = clampedHp < 30 ? '#ff4d4d' : clampedHp < 60 ? '#d29922' : '#3fb950';
-    }
-
-    function updateArmyStatsUI() {
-        let activeBlues = 0, totalBlues = 0, activeReds = 0, totalReds = 0;
-        for (let i = 0; i < units.length; i++) {
-            const u = units[i];
-            if (u.side === 'blue') {
-                totalBlues++;
-                if (u.status === 'active') activeBlues++;
-            } else {
-                totalReds++;
-                if (u.status === 'active') activeReds++;
-            }
-        }
-        dom.blueActiveStat.textContent = `${activeBlues} / ${totalBlues}`;
-        dom.redActiveStat.textContent = `${activeReds} / ${totalReds}`;
-    }
-
-    function updateTerritoryBalanceUI() {
-        let sum = 0;
-        for (let i = 0; i < pointOffsets.length; i++) sum += pointOffsets[i];
-        const avgOffset = sum / pointOffsets.length;
-        const bluePct = Math.min(85, Math.max(15, Math.round(50 + avgOffset * 18)));
-        const redPct = 100 - bluePct;
-
-        dom.blueTerritoryPct.textContent = `Контроль ЗСУ: ${bluePct}%`;
-        dom.redTerritoryPct.textContent = `Окупація: ${redPct}%`;
-        dom.territoryFillBlue.style.width = `${bluePct}%`;
-    }
-
-    function renderMapZones() {
-        const lineCoords = baseFrontlinePoints.map((pt, i) => {
-            const norm = pointNormals[i];
-            return [pt[0] + norm.nLat * pointOffsets[i], pt[1] + norm.nLng * pointOffsets[i]];
-        });
-
-        const smoothed = turf.bezierSpline(
-            turf.lineString(lineCoords.map((p) => [p[1], p[0]])),
-            { resolution: 10000, sharpness: 0.85 }
-        ).geometry.coordinates.map((c) => [c[1], c[0]]);
-
-        frontlinePolyline.setLatLngs(smoothed);
-
-        const first = smoothed[0];
-        const last = smoothed[smoothed.length - 1];
-
-        redZoneLayer.setLatLngs([
-            ...smoothed,
-            [last[0], last[1] + 22],
-            [first[0] - 22, first[1] + 22],
-            [first[0] - 22, first[1]],
-            first
-        ]);
-
-        blueZoneLayer.setLatLngs([
-            ...smoothed,
-            [last[0] + 22, last[1]],
-            [last[0] + 22, first[1] - 22],
-            [first[0], first[1] - 22],
-            first
-        ]);
-    }
-
-    // =========================================================================
-    // 6. ЛОГІКА ФРОНТУ, БОЮ ТА ШІ
-    // =========================================================================
-    function updateFrontline(rate = 0.08) {
-        const activeBlues = [];
-        const activeReds = [];
-        for (let i = 0; i < units.length; i++) {
-            const u = units[i];
-            if (u.status !== 'active') continue;
-            if (u.side === 'blue') activeBlues.push(u);
-            else activeReds.push(u);
-        }
-
-        for (let i = 0; i < baseFrontlinePoints.length; i++) {
-            const basePt = baseFrontlinePoints[i];
-            const norm = pointNormals[i];
-
-            for (let bIdx = 0; bIdx < activeBlues.length; bIdx++) {
-                const b = activeBlues[bIdx];
-                const dLat = b.lat - basePt[0];
-                const dLng = b.lng - basePt[1];
-                const dist = Math.hypot(dLat, dLng);
-                if (dist < 0.85) {
-                    const proj = dLat * norm.nLat + dLng * norm.nLng;
-                    const blocked = activeReds.some((r) => {
-                        const dx = r.lat - b.lat;
-                        const dy = r.lng - b.lng;
-                        return dx * dx + dy * dy < COMBAT_RANGE_SQ;
-                    });
-                    if (!blocked && proj > pointOffsets[i]) {
-                        const targetOffset = Math.min(1.6, proj + 0.14);
-                        pointOffsets[i] += (targetOffset - pointOffsets[i]) * rate * Math.exp(-dist * 2.2);
-                    }
-                }
-            }
-
-            for (let rIdx = 0; rIdx < activeReds.length; rIdx++) {
-                const r = activeReds[rIdx];
-                const dLat = r.lat - basePt[0];
-                const dLng = r.lng - basePt[1];
-                const dist = Math.hypot(dLat, dLng);
-                if (dist < 0.85) {
-                    const proj = dLat * norm.nLat + dLng * norm.nLng;
-                    const blocked = activeBlues.some((b) => {
-                        const dx = b.lat - r.lat;
-                        const dy = b.lng - r.lng;
-                        return dx * dx + dy * dy < COMBAT_RANGE_SQ;
-                    });
-                    if (!blocked && proj < pointOffsets[i]) {
-                        const targetOffset = Math.max(-1.6, proj - 0.14);
-                        pointOffsets[i] += (targetOffset - pointOffsets[i]) * rate * Math.exp(-dist * 2.2);
-                    }
-                }
-            }
-        }
-
-        updateTerritoryBalanceUI();
-        renderMapZones();
-    }
-
-    function setUnitPosition(u, view, lat, lng) {
-        u.lat = lat;
-        u.lng = lng;
-        view.marker.setLatLng([lat, lng]);
-        view.circle.setLatLng([lat, lng]);
-    }
-
-    function handleRetreat(u) {
-        if (u.status === 'retreated') return;
-        u.status = 'retreated';
-        const view = unitViews.get(u.id);
-        if (view?.card) view.card.classList.add('unit-retreated');
-
-        addCombatLog(
-            `${u.name} (${u.side === 'blue' ? 'ЗСУ' : 'ВС'}) виснажено та відведено в тил на ротацію`,
-            u.side === 'blue' ? '#58a6ff' : '#ff7b72'
-        );
-
-        let bestIdx = 0;
-        let minDist = Infinity;
-        for (let i = 0; i < baseFrontlinePoints.length; i++) {
-            const d = Math.hypot(baseFrontlinePoints[i][0] - u.lat, baseFrontlinePoints[i][1] - u.lng);
-            if (d < minDist) {
-                minDist = d;
-                bestIdx = i;
-            }
-        }
-
-        const norm = pointNormals[bestIdx];
-        const dir = u.side === 'blue' ? -1 : 1;
-        if (view) {
-            setUnitPosition(u, view, u.lat + norm.nLat * dir * 0.36, u.lng + norm.nLng * dir * 0.36);
-        }
-        updateArmyStatsUI();
-
-        if (u.healTimer) clearInterval(u.healTimer);
-        u.healTimer = setInterval(() => {
-            if (gameSpeed === 0) return;
-            u.hp += 20 * (gameSpeed / 5);
-            if (u.hp >= 100) {
-                u.hp = 100;
-                u.status = 'active';
-                if (view?.card) view.card.classList.remove('unit-retreated');
-                clearInterval(u.healTimer);
-                u.healTimer = null;
-                updateArmyStatsUI();
-                addCombatLog(`${u.name} відновив боєздатність і повернувся на позиції`, '#3fb950');
-            }
-            updateHpBar(u, view);
-            if (localDraggingId === null) {
-                gameRef.child(`units/${u.id}`).update({ hp: u.hp, status: u.status, lat: u.lat, lng: u.lng });
-            }
-        }, 1000);
-    }
-
-    function triggerFirefight(b, r, speedMult) {
-        const p1 = map.latLngToContainerPoint([b.lat, b.lng]);
-        const p2 = map.latLngToContainerPoint([r.lat, r.lng]);
-        const stepSpeed = 0.06 * Math.max(0.4, speedMult);
-
-        if (Math.random() < 0.55 * speedMult) {
-            projectiles.push({ x: p1.x, y: p1.y, tx: p2.x, ty: p2.y, p: 0, s: stepSpeed, c: '#58a6ff' });
-        }
-        if (Math.random() < 0.5 * speedMult) {
-            projectiles.push({ x: p2.x, y: p2.y, tx: p1.x, ty: p1.y, p: 0, s: stepSpeed, c: '#ff7b72' });
-        }
-        if (Math.random() < 0.25 * speedMult) {
-            r.hp -= 3.2;
-            b.hp -= 2.1;
-            updateHpBar(r, unitViews.get(r.id));
-            updateHpBar(b, unitViews.get(b.id));
-            explosions.push({
-                x: p2.x + (Math.random() - 0.5) * 16,
-                y: p2.y + (Math.random() - 0.5) * 16,
-                r: 2,
-                a: 1
-            });
-            if (r.hp <= 15) handleRetreat(r);
-            if (b.hp <= 15) handleRetreat(b);
-        }
-    }
-
-    function updateRedAI(speedMult) {
-        if (!isRedAIEnabled || gameSpeed === 0) return;
-        const blues = units.filter((u) => u.side === 'blue' && u.status === 'active');
-        if (!blues.length) return;
-
-        for (let i = 0; i < units.length; i++) {
-            const r = units[i];
-            if (r.side !== 'red' || r.status !== 'active') continue;
-
-            let target = null;
-            let minD = Infinity;
-            for (let j = 0; j < blues.length; j++) {
-                const b = blues[j];
-                const d = Math.hypot(b.lat - r.lat, b.lng - r.lng);
-                if (d < minD) {
-                    minD = d;
-                    target = b;
-                }
-            }
-
-            if (target && minD > 0.22 && minD < 1.3) {
-                const view = unitViews.get(r.id);
-                setUnitPosition(
-                    r,
-                    view,
-                    r.lat + (target.lat - r.lat) * 0.003 * speedMult,
-                    r.lng + (target.lng - r.lng) * 0.003 * speedMult
-                );
-            }
-        }
-    }
-
-    // =========================================================================
-    // 7. СТВОРЕННЯ МАРКЕРІВ ТА СИНХРОНІЗАЦІЯ З FIREBASE
-    // =========================================================================
-    function createUnitMarkers() {
-        units.forEach((u) => {
-            const isBlue = u.side === 'blue';
-            const customIcon = L.divIcon({
-                html: `
-                    <div class="unit-marker">
-                        <div class="unit-card ${isBlue ? 'unit-blue' : 'unit-red'}" id="card-${u.id}">
-                            <span>${isBlue ? 'ЗСУ' : 'ВС'}</span>
-                            <span class="unit-sub">${u.type.slice(0, 4)}</span>
-                        </div>
-                        <div class="unit-label">${u.name}</div>
-                        <div class="hp-bar-bg"><div class="hp-bar-fill" id="hp-${u.id}" style="width: ${u.hp}%"></div></div>
-                    </div>`,
-                className: '',
-                iconSize: [48, 62],
-                iconAnchor: [24, 31]
-            });
-
-            const marker = L.marker([u.lat, u.lng], { icon: customIcon, draggable: true }).addTo(map);
-            const circle = L.circle([u.lat, u.lng], {
-                radius: 22000,
-                color: isBlue ? '#58a6ff' : '#ff7b72',
-                weight: 1,
-                dashArray: '4, 4',
-                fillColor: isBlue ? '#58a6ff' : '#ff7b72',
-                fillOpacity: 0.08,
-                interactive: false
-            });
-            if (showRangeCircles) circle.addTo(map);
-
-            const view = {
-                marker,
-                circle,
-                card: document.getElementById(`card-${u.id}`),
-                hpBar: document.getElementById(`hp-${u.id}`)
-            };
-            unitViews.set(u.id, view);
-
-            marker.on('dragstart', () => {
-                localDraggingId = u.id;
-                localCommandLockUntil = performance.now() + 6000;
-            });
-
-            marker.on('drag', (e) => {
-                if (u.status === 'retreated') return;
-                const pos = e.target.getLatLng();
-                u.lat = pos.lat;
-                u.lng = pos.lng;
-                circle.setLatLng([u.lat, u.lng]);
-                updateFrontline(0.6);
-                localCommandLockUntil = performance.now() + 5000;
-            });
-
-            marker.on('dragend', () => {
-                updateFrontline(1.0);
-                localDraggingId = null;
-                localCommandLockUntil = performance.now() + 5000;
-
-                gameRef.child(`units/${u.id}`).update({
-                    lat: u.lat, lng: u.lng, hp: u.hp, status: u.status
-                });
-                gameRef.child('offsets').set(pointOffsets);
-
-                addCombatLog(
-                    `${playerCallsign} перемістив ${u.name} — новий рубіж зафіксовано`,
-                    isBlue ? '#58a6ff' : '#ff7b72'
-                );
-            });
-        });
-    }
-
-    gameRef.child('units').once('value', (snap) => {
-        if (!snap.exists()) {
-            const initObj = {};
-            units.forEach((u) => {
-                initObj[u.id] = { lat: u.lat, lng: u.lng, hp: u.hp, status: u.status };
-            });
-            gameRef.child('units').set(initObj);
-        }
-    });
-
-    gameRef.child('offsets').once('value', (snap) => {
-        if (!snap.exists()) gameRef.child('offsets').set(pointOffsets);
-    });
-
-    gameRef.child('offsets').on('value', (snap) => {
-        if (localDraggingId !== null || performance.now() < localCommandLockUntil) return;
-        const remoteOffsets = snap.val();
-        if (Array.isArray(remoteOffsets) && remoteOffsets.length === pointOffsets.length) {
-            pointOffsets = remoteOffsets;
-            updateTerritoryBalanceUI();
-            renderMapZones();
-        }
-    });
-
-    gameRef.child('units').on('value', (snap) => {
-        const remote = snap.val();
-        if (!remote) return;
-        const now = performance.now();
-
-        for (let i = 0; i < units.length; i++) {
-            const u = units[i];
-            const rem = remote[u.id];
-            if (!rem) continue;
-
-            const view = unitViews.get(u.id);
-            u.hp = rem.hp;
-            u.status = rem.status;
-            updateHpBar(u, view);
-            if (view?.card) view.card.classList.toggle('unit-retreated', u.status === 'retreated');
-
-            if (localDraggingId !== u.id && now >= localCommandLockUntil && view) {
-                setUnitPosition(u, view, rem.lat, rem.lng);
-            }
-        }
-        updateArmyStatsUI();
-    });
-
-    // =========================================================================
-    // 8. ЕЛЕМЕНТИ КЕРУВАННЯ
-    // =========================================================================
-    function setGameSpeed(speed) {
-        gameSpeed = speed;
-        dom.speedBtns.forEach((b) => b.classList.remove('active', 'paused-active'));
-        const activeBtn = document.getElementById(`btn-speed-${speed}`);
-
-        if (speed === 0) {
-            activeBtn.classList.add('paused-active');
-            dom.pulseDot.style.background = '#d29922';
-            dom.pulseDot.style.boxShadow = '0 0 8px #d29922';
-            dom.speedLabel.textContent = 'Пауза';
-            dom.speedLabel.style.color = '#d29922';
-            dom.combatStatus.textContent = 'Пауза';
-            dom.combatStatus.style.color = '#d29922';
-            lastCombatStateText = 'Пауза';
-        } else {
-            activeBtn.classList.add('active');
-            dom.pulseDot.style.background = '#3fb950';
-            dom.pulseDot.style.boxShadow = '0 0 8px #3fb950';
-            dom.speedLabel.style.color = '#58a6ff';
-            dom.speedLabel.textContent = speed === 1 ? '1x (Повільно)' : speed === 2 ? '2x (Середньо)' : '5x (Макс)';
-            dom.combatStatus.textContent = 'Спостереження';
-            lastCombatStateText = 'Спостереження';
-        }
-    }
-
-    function resetFrontline() {
-        localCommandLockUntil = performance.now() + 5000;
-        pointOffsets.fill(0);
-        units.forEach((u) => {
-            if (u.healTimer) {
-                clearInterval(u.healTimer);
-                u.healTimer = null;
-            }
-        });
-        units = structuredClone(defaultUnits);
-
-        const resetObj = {};
-        units.forEach((u) => {
-            resetObj[u.id] = { lat: u.lat, lng: u.lng, hp: 100, status: 'active' };
-            const view = unitViews.get(u.id);
-            if (view) {
-                setUnitPosition(u, view, u.lat, u.lng);
-                view.card?.classList.remove('unit-retreated');
-                updateHpBar(u, view);
-            }
-        });
-
-        gameRef.child('units').set(resetObj);
-        gameRef.child('offsets').set(pointOffsets);
-        updateTerritoryBalanceUI();
-        renderMapZones();
-        updateArmyStatsUI();
-        addCombatLog('Лінію бойового зіткнення скинуто до вихідних рубежів.', '#3fb950');
-    }
-
-    document.getElementById('save-callsign-btn').addEventListener('click', savePlayerCallsign);
-    dom.callsignInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') savePlayerCallsign();
-    });
-
-    dom.speedBtns.forEach((btn) => {
-        btn.addEventListener('click', () => setGameSpeed(Number(btn.dataset.speed)));
-    });
-
-    dom.toggleAiBtn.addEventListener('click', () => {
-        isRedAIEnabled = !isRedAIEnabled;
-        dom.toggleAiBtn.textContent = isRedAIEnabled ? 'ШІ Ворога: Авто' : 'ШІ Ворога: Ручний';
-        dom.toggleAiBtn.style.borderColor = isRedAIEnabled ? '#ff7b72' : '#30363d';
-        addCombatLog(`Режим ШІ противника: ${isRedAIEnabled ? 'Автоматичний наступ' : 'Ручне керування'}`, '#d29922');
-    });
-
-    dom.toggleRangeBtn.addEventListener('click', () => {
-        showRangeCircles = !showRangeCircles;
-        dom.toggleRangeBtn.textContent = showRangeCircles ? 'Радіус вогню: Увімк' : 'Радіус вогню: Вимк';
-        unitViews.forEach(({ circle }) => {
-            if (showRangeCircles) circle.addTo(map);
-            else map.removeLayer(circle);
-        });
-    });
-
-    document.getElementById('center-map-btn').addEventListener('click', () => {
-        map.flyTo(DEFAULT_CENTER, 7, { duration: 0.8 });
-    });
-
-    document.getElementById('reset-lbz-btn').addEventListener('click', resetFrontline);
-    document.getElementById('clear-log-btn').addEventListener('click', () => {
-        dom.logList.innerHTML = '';
-    });
-
-    // =========================================================================
-    // 9. ГОЛОВНИЙ ЦИКЛ СИМУЛЯЦІЇ
-    // =========================================================================
-    function loop(now) {
-        const dt = (now - lastFrameTime) / 1000;
-        lastFrameTime = now;
-
-        if (gameSpeed > 0 || projectiles.length > 0 || explosions.length > 0) {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-        }
-
-        if (gameSpeed > 0) {
-            const speedMult = gameSpeed / 5;
-            dateAccumulator += dt * speedMult;
-
-            if (dateAccumulator >= 1.0) {
-                const days = Math.floor(dateAccumulator);
-                dateAccumulator -= days;
-                simDate.setDate(simDate.getDate() + days);
-                const formatted = [simDate.getDate(), simDate.getMonth() + 1, simDate.getFullYear()]
-                    .map((n) => String(n).padStart(2, '0'))
-                    .join('.');
-                if (formatted !== lastFormattedDate) {
-                    lastFormattedDate = formatted;
-                    dom.simDate.textContent = formatted;
-                }
-            }
-
-            updateFrontline(0.06 * speedMult);
-            updateRedAI(speedMult);
-
-            if (now - lastSyncOffsetsTime > 1500 && localDraggingId === null && now >= localCommandLockUntil) {
-                lastSyncOffsetsTime = now;
-                gameRef.child('offsets').set(pointOffsets);
-            }
-
-            let fights = 0;
-            const blues = [];
-            const reds = [];
-            for (let i = 0; i < units.length; i++) {
-                const u = units[i];
-                if (u.status !== 'active') continue;
-                if (u.side === 'blue') blues.push(u);
-                else reds.push(u);
-            }
-
-            for (let i = 0; i < blues.length; i++) {
-                const b = blues[i];
-                for (let j = 0; j < reds.length; j++) {
-                    const r = reds[j];
-                    const dx = b.lat - r.lat;
-                    const dy = b.lng - r.lng;
-                    if (dx * dx + dy * dy < COMBAT_RANGE_SQ) {
-                        triggerFirefight(b, r, speedMult);
-                        fights++;
-                    }
-                }
-            }
-
-            const nextStateText = fights > 0 ? `Інтенсивний бій (${fights})` : 'Спостереження';
-            if (nextStateText !== lastCombatStateText) {
-                lastCombatStateText = nextStateText;
-                dom.combatStatus.textContent = nextStateText;
-                dom.combatStatus.style.color = fights > 0 ? '#ff7b72' : '#d29922';
-            }
-        }
-
-        const effectMult = Math.max(0.4, gameSpeed / 5);
-
-        for (let i = projectiles.length - 1; i >= 0; i--) {
-            const p = projectiles[i];
-            p.p += p.s;
-            const cx = p.x + (p.tx - p.x) * p.p;
-            const cy = p.y + (p.ty - p.y) * p.p;
-            const tailT = Math.max(0, p.p - 0.25);
-
-            ctx.beginPath();
-            ctx.moveTo(p.x + (p.tx - p.x) * tailT, p.y + (p.ty - p.y) * tailT);
-            ctx.lineTo(cx, cy);
-            ctx.strokeStyle = p.c;
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
-
-            if (p.p >= 1) {
-                explosions.push({ x: p.tx, y: p.ty, r: 2, a: 1 });
-                projectiles.splice(i, 1);
-            }
-        }
-
-        for (let i = explosions.length - 1; i >= 0; i--) {
-            const ex = explosions[i];
-            ex.r += 0.85 * effectMult;
-            ex.a -= 0.06 * effectMult;
-            if (ex.a <= 0) {
-                explosions.splice(i, 1);
-                continue;
-            }
-            ctx.beginPath();
-            ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(255, 140, 0, ${ex.a})`;
-            ctx.fill();
-        }
-
-        requestAnimationFrame(loop);
-    }
-
-    createUnitMarkers();
-    updateTerritoryBalanceUI();
-    renderMapZones();
-    updateArmyStatsUI();
-    requestAnimationFrame(loop);
-})();
-</script>
+<!-- Конфіг Firebase поза репозиторієм: без нього гра працює локально -->
+<script src="firebase-config.js"></script>
+<script src="map-game.js"></script>
 </body>
 </html>
